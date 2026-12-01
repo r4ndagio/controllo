@@ -13,6 +13,7 @@ WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 25+ more, side by s
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
 ![Languages](https://img.shields.io/badge/UI-English%20%7C%20Italiano-a855f7?style=flat)
 ![No telemetry](https://img.shields.io/badge/telemetry-none-10b981?style=flat)
+[![License: MIT](https://img.shields.io/badge/license-MIT-f59e0b?style=flat)](LICENSE)
 
 [![Download for Windows](https://img.shields.io/badge/DOWNLOAD-CONTROLLO._for_Windows-6d5dfc?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/r4ndagio/controllo/releases/latest)
 
@@ -30,7 +31,7 @@ account to create, no subscription and no telemetry.
 
 **Contents:** [Highlights](#highlights) · [Features](#features) · [Supported services](#supported-services) ·
 [Install](#install) · [Keyboard shortcuts](#keyboard-shortcuts) · [Is it safe?](#is-it-safe) · [FAQ](#faq) ·
-[Roadmap](#roadmap) · [Build from source](#build-from-source) · [Credits](#credits)
+[Roadmap](#roadmap) · [Build from source](#build-from-source) · [Credits](#credits) · [License](#license)
 
 ## Highlights
 
@@ -245,3 +246,8 @@ scripts/                     icon generators and the build hook that names the e
 
 All product names, logos and brands are property of their respective owners. CONTROLLO. is an independent project and
 is not affiliated with, endorsed by or sponsored by any of the services it can display.
+
+## License
+
+CONTROLLO. is released under the [MIT License](LICENSE): you can use, copy, modify and distribute it freely, as long
+as the copyright notice is kept. The service logos are not covered by this license and belong to their owners.
