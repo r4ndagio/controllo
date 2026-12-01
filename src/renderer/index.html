@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>CONTROLLO.</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <aside id="sidebar" class="sidebar">
+      <button id="ws-btn" class="ws-btn" title="Aree di lavoro"></button>
+      <nav id="service-list" class="service-list" aria-label="Servizi"></nav>
+      <div class="side-tools">
+        <button id="inbox-btn" class="side-btn" title="Centro notifiche (Ctrl+Shift+N)"></button>
+        <button id="todo-btn" class="side-btn" title="Attività (Ctrl+T)"></button>
+        <button id="dnd-btn" class="side-btn" title="Non disturbare (Ctrl+Shift+M)"></button>
+        <button id="lock-btn" class="side-btn" title="Blocca (Ctrl+Shift+L)"></button>
+        <button id="settings-btn" class="side-btn" title="Impostazioni (Ctrl+,)"></button>
+      </div>
+    </aside>
+
+    <main id="content" class="content">
+      <div id="findbar" class="findbar" hidden>
+        <input id="find-input" type="search" placeholder="Trova nella pagina…" spellcheck="false">
+        <span id="find-count" class="find-count"></span>
+        <button id="find-prev" class="icon-btn" title="Precedente (Shift+Invio)"></button>
+        <button id="find-next" class="icon-btn" title="Successivo (Invio)"></button>
+        <button id="find-close" class="icon-btn" title="Chiudi (Esc)"></button>
+      </div>
+      <div id="webviews" class="webviews"></div>
+      <div id="service-status" class="service-status" hidden></div>
+      <div id="loadbar" class="loadbar" hidden></div>
+      <section id="welcome" class="welcome" hidden></section>
+    </main>
+
+    <aside id="inbox" class="todos inbox" hidden></aside>
+    <aside id="todos" class="todos" hidden></aside>
+  </div>
+
+  <div id="lockscreen" class="lockscreen" hidden></div>
+  <div id="modal-root"></div>
+  <div id="ctx-root"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="recipes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
