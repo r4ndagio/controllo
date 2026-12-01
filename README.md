@@ -1,83 +1,247 @@
+<div align="center">
+
+<img src="docs/logo.png" alt="CONTROLLO. logo" width="128" height="128">
+
 # CONTROLLO.
 
-**Tutte le tue chat, email e strumenti di lavoro in un'unica app desktop.**
+**All your chats, email and work tools in one desktop app.**
+WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 25+ more, side by side, each in its own private session.
 
-WhatsApp, Telegram, Gmail, Slack, Teams, Outlook, Discord, Notion e altri 25+ servizi, ognuno con la propria sessione isolata, in una sola finestra. Notifiche unificate, badge dei non letti, aree di lavoro, blocco con password e sincronizzazione cifrata tra più PC.
+![Version](https://img.shields.io/badge/version-1.1.0-6d5dfc?style=flat)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
+![Languages](https://img.shields.io/badge/UI-English%20%7C%20Italiano-a855f7?style=flat)
+![No telemetry](https://img.shields.io/badge/telemetry-none-10b981?style=flat)
 
-Costruita con [Electron](https://www.electronjs.org/), senza framework né build step per l'interfaccia.
+[![Download for Windows](https://img.shields.io/badge/DOWNLOAD-CONTROLLO._for_Windows-6d5dfc?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/r4ndagio/controllo/releases/latest)
 
----
+</div>
 
-## Download
+CONTROLLO. puts every messaging, email and productivity web app you use in a single window, with a sidebar to jump
+between them, one place for all your notifications and one badge for everything you haven't read yet. Every service
+runs in its own isolated, persistent session, so you can sign in to **two WhatsApp numbers, three Gmail accounts and
+a couple of Slack workspaces at the same time**, without them ever seeing each other.
 
-Scarica l'installer per Windows dalla pagina [**Releases**](../../releases/latest) ed eseguilo.
+It is a modern take on the "all-in-one messenger" idea (Franz, Ferdium, Rambox): fast, private by design, with no
+account to create, no subscription and no telemetry.
 
-> L'installer non è firmato digitalmente: Windows SmartScreen può mostrare un avviso. Clicca **Ulteriori informazioni → Esegui comunque**.
+> 📸 Screenshots are coming soon.
 
-Aggiornare = installare la nuova versione sopra quella vecchia. Servizi, accessi e impostazioni restano (sono salvati in `%APPDATA%\CONTROLLO`).
+**Contents:** [Highlights](#highlights) · [Features](#features) · [Supported services](#supported-services) ·
+[Install](#install) · [Keyboard shortcuts](#keyboard-shortcuts) · [Is it safe?](#is-it-safe) · [FAQ](#faq) ·
+[Roadmap](#roadmap) · [Build from source](#build-from-source) · [Credits](#credits)
 
-## Funzionalità
+## Highlights
 
-| | |
+- 🧩 **30+ services ready to go**, plus any website you want and self-hosted servers (Mattermost, Rocket.Chat, Nextcloud, Jira…).
+- 👥 **True multi-account**: every service has its own sandboxed session.
+- 🔔 **Native notifications** with the service's own logo, and a **Notification Center** that keeps them all, even the ones you missed in Do Not Disturb.
+- 🎨 **Beautiful, sharp icons** in six styles and any color, or upload your own.
+- 🔄 **Encrypted sync between PCs** through the cloud folder you already use (OneDrive, Google Drive, Dropbox).
+- 🔒 **Password lock**, auto-lock when you step away, and hidden previews while locked.
+- 🌍 **English and Italian** interface, light and dark themes.
+
+## Features
+
+### Services and accounts
+
+- **Catalog** of 30+ services grouped by category (messaging, email, work, productivity, social, development, AI), with search.
+- **Custom websites**: add any address as a service; self-hosted apps ask for your own server URL.
+- **Isolated sessions**: cookies and storage are separate for every service you add, and persist across restarts.
+- **Per-service settings**: name, address, icon and color, zoom, mute audio, forced dark theme, custom CSS, proxy.
+- **Hibernation**: load a service only when you open it, or hibernate it from the right-click menu to free memory. Services set to "load only when opened" hibernate on their own after 30 minutes in the background.
+- **Drag and drop** to reorder the sidebar; middle-click an icon to reload the service.
+
+### Notifications
+
+- Web notifications from your services become **native Windows notifications**, headed by CONTROLLO. and showing the **service's logo** at full resolution. Click one to jump straight to that chat.
+- **Unread badges** on each service, a total on the taskbar icon, and a dot on the system tray icon.
+- **Notification Center** (`Ctrl+Shift+N`): the history of every notification, grouped by day, with full-text search (matches are highlighted), filters per service and an *Unread* view. Notifications that arrive during Do Not Disturb are kept and marked *silenced*. History stays on your PC, for 1 to 90 days.
+- **Do Not Disturb** in one click (`Ctrl+Shift+M`), per-service notification switches, silent notifications, and an option to hide sender and text.
+
+### Icons
+
+- Every service in the catalog comes with a **vector logo**, so icons stay crisp at any size: in the sidebar, in the catalog and in Windows notifications.
+- Pick a **style** for each service: *Color*, *Gradient*, *Light*, *Dark*, *Soft* or *Black & white*, all filling the whole squircle.
+- Choose the **original brand color**, one of the presets, or any color you like.
+- Prefer the original? Use the **website icon**, or **upload your own** image (PNG, JPG, WEBP or SVG).
+- Custom websites get the same styles with their initial.
+
+### Organize
+
+- **Workspaces**: group services (Work, Personal…) and switch with `Ctrl+Alt+1…9`. Services in other workspaces can keep running or hibernate.
+- **Tasks**: a side panel to jot down to-dos while you chat (`Ctrl+T`).
+- **Quick search** (`Ctrl+K`): jump to any service or run any command from the keyboard.
+- **Find in page** (`Ctrl+F`), spell check in 10 languages, zoom per service.
+
+### Sync between PCs
+
+Keep the same setup on your desktop and your laptop. CONTROLLO. writes one encrypted file into a folder that is
+already synced by your cloud (OneDrive is detected automatically) and reads it on your other PCs:
+
+1. On the first PC: *Settings › Sync*, choose the folder, pick a password, turn it on.
+2. On the second PC: choose the same folder and the same password, then **Use it**.
+3. From then on, changes are sent a few seconds after you make them. Changes from other PCs are applied at startup,
+   or you're asked whether to apply them right away. If both PCs changed, you choose which version to keep.
+
+**Synced:** services, icons, workspaces, tasks and settings.
+**Not synced:** sign-ins to the services (you sign in once on each PC), the lock password, notification history,
+start with Windows and Do Not Disturb.
+
+### Privacy and security
+
+- **Password lock** (`Ctrl+Shift+L`), auto-lock after 1 minute to 1 hour of inactivity, optional lock at startup. While locked, notifications arrive without a preview.
+- **Backup and restore** your configuration to a JSON file.
+- See [Is it safe?](#is-it-safe) for how your data is handled.
+
+### Everything else
+
+- Start with Windows (minimized to the tray), close or minimize to the tray.
+- Light, dark or system theme, accent color, three icon sizes, optional service names in the sidebar.
+- Hardware acceleration switch, developer tools for each service.
+
+## Supported services
+
+| Category | Services |
 |---|---|
-| **30+ servizi** | WhatsApp, Telegram, Signal, Slack, Teams, Discord, Messenger, Instagram, Gmail, Outlook, Calendar, Notion, Trello… più siti personalizzati e self-hosted (Mattermost, Rocket.Chat, Nextcloud, Jira) |
-| **Multi-account** | Ogni servizio ha una sessione isolata e persistente: aggiungi più account dello stesso servizio |
-| **Non letti** | Badge per servizio, totale sull'icona della barra delle applicazioni e nell'area di notifica |
-| **Notifiche native** | Le notifiche web diventano notifiche di Windows con il logo del servizio; un clic apre la chat |
-| **Centro notifiche** | Cronologia di tutte le notifiche (anche quelle arrivate in *Non disturbare*), con ricerca e filtri — `Ctrl+Shift+N` |
-| **Sincronizzazione** | Servizi, aree di lavoro, attività e impostazioni uguali su più PC tramite un file cifrato (AES-256-GCM) in OneDrive, Google Drive, Dropbox o una cartella di rete |
-| **Non disturbare** | Silenzia tutto con un clic — `Ctrl+Shift+M` |
-| **Aree di lavoro** | Raggruppa i servizi (Lavoro, Personale…) — `Ctrl+Alt+1…9` |
-| **Blocco** | Password (PBKDF2), blocco manuale, automatico per inattività o all'avvio |
-| **Ibernazione** | Servizi caricati solo quando servono per risparmiare memoria |
-| **Attività** | Pannello laterale per le cose da fare — `Ctrl+T` |
-| **Ricerca rapida** | Vai a un servizio o esegui un comando — `Ctrl+K` |
-| **Per servizio** | Nome, URL, icona e colore, zoom, audio, tema scuro forzato, CSS personalizzato, proxy |
-| **Altro** | Controllo ortografico, Trova nella pagina, riordino con trascinamento, avvio con Windows, tema chiaro/scuro, backup e ripristino |
+| **Messaging** | WhatsApp · Telegram · Messenger · Discord · Element |
+| **Email** | Gmail · Outlook · Outlook 365 · Proton Mail |
+| **Work** | Slack · Microsoft Teams · Google Chat · Google Meet · Mattermost¹ · Rocket.Chat¹ · Nextcloud Talk¹ · Zulip¹ |
+| **Productivity** | Google Calendar · Google Drive · Notion · Trello · Asana · Todoist · ClickUp |
+| **Social** | Instagram · LinkedIn · X |
+| **Development** | GitHub · GitLab · Jira¹ |
+| **AI** | Claude · ChatGPT |
+| **Anything else** | Any website, as a custom service |
 
-## Sviluppo
+¹ Self-hosted or team-specific: you enter your own server or team address.
 
-Requisiti: [Node.js](https://nodejs.org/) 20 o superiore.
+## Install
+
+1. Download **`CONTROLLO-Setup-<version>.exe`** from the [latest release](https://github.com/r4ndagio/controllo/releases/latest).
+2. Run it and pick where to install. It installs for your user only, no administrator rights needed.
+3. Windows SmartScreen may warn you because the installer isn't code-signed yet: click **More info → Run anyway**.
+
+**Updating:** install the new version over the old one. Your services, sign-ins and settings are kept.
+**Uninstalling:** *Settings › Apps › Installed apps › CONTROLLO › Uninstall*. Your data stays in `%APPDATA%\CONTROLLO`
+unless you delete that folder.
+
+Requirements: Windows 10 or 11, 64-bit. A macOS version is planned.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+1` … `Ctrl+9` | Open service 1–9 |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous service |
+| `Ctrl+K` | Quick search (services and commands) |
+| `Ctrl+N` | Add a service |
+| `Ctrl+R` | Reload the service |
+| `Ctrl+Shift+H` | Service home page |
+| `Alt+←` / `Alt+→` | Back / forward |
+| `Ctrl+F` | Find in page |
+| `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
+| `Ctrl+Shift+N` | Notification Center |
+| `Ctrl+T` | Tasks |
+| `Ctrl+Alt+0` … `Ctrl+Alt+9` | Switch workspace (0 = all services) |
+| `Ctrl+Shift+M` | Do Not Disturb |
+| `Ctrl+Shift+L` | Lock |
+| `Ctrl+,` | Settings |
+| `Ctrl+Shift+I` | Developer tools of the service |
+| `F11` | Full screen |
+
+## Is it safe?
+
+A fair question for an app that holds your chats and email. You don't have to take it on trust:
+
+- **No account, no server, no telemetry.** CONTROLLO. has no backend. Nothing about you or your usage is collected or sent anywhere.
+- **Network.** Apart from the services you add (which talk to their own servers, exactly as in a browser), the app contacts only:
+  - `t3.gstatic.com` (Google's favicon service), to fetch the icon of a website when you choose the *Website icon* style or add a custom site;
+  - Google's dictionary download servers, the first time you enable spell check for a language (built into Chromium/Electron).
+- **Isolation.** Each service runs in a sandboxed web view with context isolation and no access to your files or to Node.js. Services can't see each other's cookies or storage.
+- **Your data stays on your PC** in `%APPDATA%\CONTROLLO`: the configuration, the notification history and each service's session.
+- **Lock password** is stored only as a salted PBKDF2 hash (150,000 iterations), checked in the main process, with a delay after each wrong attempt.
+- **Sync** never goes through a server of ours: the file is written to the folder you choose and encrypted with **AES-256-GCM**, using a key derived from your password with scrypt. The password is kept on your PC encrypted by Windows (DPAPI) for your user only. Without it the file is unreadable, even to someone with access to your cloud.
+- **Source available.** Every line is in this repository: read it, and build it yourself (see below).
+
+## FAQ
+
+**Google says "This browser or app may not be secure" when I sign in.**
+CONTROLLO. presents itself to Google's sign-in page as a regular desktop browser, which works for most accounts. If
+Google still blocks it, sign in again after a few minutes, or use *Open in browser* from the service's right-click menu.
+
+**The first notification after installing didn't appear.**
+Windows uses the very first notification from a new app to register it. From the second one on, they show up normally.
+
+**Why is it 100+ MB?**
+Like every Electron app, CONTROLLO. ships its own copy of Chromium, the engine behind Chrome. That is what makes
+WhatsApp, Teams and Google work exactly as they do in Chrome. The app's own code is under 1 MB.
+
+**Does it use a lot of memory?**
+Each open service is like a browser tab. Use *Load only when opened* and *Hibernate* for services you check rarely,
+and turn off *Keep services in other workspaces running* to hibernate everything outside the current workspace.
+
+**Can I use it in Italian?**
+Yes. The interface follows the Windows language automatically (Italian on Italian Windows, English otherwise); you can
+change it in *Settings › General › Interface language*.
+
+## Roadmap
+
+- [ ] macOS version
+- [ ] Signed installer (no more SmartScreen warning)
+- [ ] Automatic updates
+- [ ] Notification rules: VIP contacts and keywords that break through Do Not Disturb
+- [ ] Snooze a service for an hour or until tomorrow
+- [ ] Scheduled focus hours
+- [ ] Split view: two services side by side
+- [ ] Quick replies and text snippets
+
+Have an idea? [Open an issue](https://github.com/r4ndagio/controllo/issues).
+
+## Build from source
+
+Requirements: [Node.js](https://nodejs.org/) 20 or later.
 
 ```powershell
 npm install
 npm start
 ```
 
-Se `npm install` non scarica il binario di Electron: `node node_modules\electron\install.js`.
+If `npm install` doesn't download the Electron binary, run `node node_modules\electron\install.js`.
 
-| Comando | Cosa fa |
+| Command | What it does |
 |---|---|
-| `npm start` | Avvia l'app in sviluppo |
-| `npm run check` | Controllo della sintassi di tutti i file |
-| `npm run dist` | Crea l'installer Windows (NSIS) in `dist\` |
+| `npm start` | Run the app in development |
+| `npm run check` | Syntax check of every source file |
+| `npm run dist` | Build the Windows installer (NSIS) into `dist\` |
+| `npm run brand-icons` | Regenerate the vector service icons |
+| `npm run icon` | Regenerate the app icon |
 
-Per provare con un profilo separato (senza toccare i tuoi dati):
+Run with a separate test profile, without touching your own data:
 
 ```powershell
 $env:CONTROLLO_USER_DATA = "$env:TEMP\controllo-test"; npm start
 ```
 
-### Struttura
+### Project layout
 
 ```
-src/main/main.js             processo principale: finestra, tray, menu, sessioni, notifiche, sicurezza
-src/main/preload.js          API sicura esposta all'interfaccia
-src/main/service-preload.js  iniettato nei servizi: notifiche, conteggio non letti, stili
-src/main/sync.js             sincronizzazione cifrata tra PC tramite cartella condivisa
-src/main/store.js            salvataggio JSON atomico (%APPDATA%\CONTROLLO\controllo.json)
-src/main/icon.js             logo generato via codice
-src/renderer/                interfaccia (HTML/CSS/JS vanilla)
-scripts/make-icon.js         genera build/icon.png
-scripts/sign.js              imposta il nome "CONTROLLO." nell'eseguibile (intestazione delle notifiche)
+src/main/main.js             main process: window, tray, menus, sessions, notifications, security
+src/main/preload.js          safe API exposed to the interface
+src/main/service-preload.js  injected into services: notifications, unread counts, styles
+src/main/sync.js             encrypted sync between PCs through a shared folder
+src/main/store.js            atomic JSON storage (%APPDATA%\CONTROLLO\controllo.json)
+src/main/icon.js             app logo, drawn in code
+src/renderer/                interface (vanilla HTML/CSS/JS, no build step)
+src/renderer/i18n*.js        English translation and language switching
+src/renderer/brand-icons.js  vector service logos (generated)
+scripts/                     icon generators and the build hook that names the executable
 ```
 
-### Sicurezza
+## Credits
 
-- I servizi girano in webview isolate (`contextIsolation`, `sandbox`, nessun accesso a Node).
-- L'interfaccia può scrivere solo un insieme limitato di chiavi di configurazione; la password di blocco è gestita solo dal processo principale.
-- La password di sincronizzazione è conservata cifrata con le API di sistema (DPAPI).
+- Service logos from [Simple Icons](https://simpleicons.org/) (CC0). Unread counting rules are inspired by the open-source [Franz](https://github.com/meetfranz) recipes.
+- Built with [Electron](https://www.electronjs.org/) and packaged with [electron-builder](https://www.electron.build/).
 
-## Note
-
-Il conteggio dei non letti di alcuni servizi riprende le regole delle *recipe* open source di Franz.
+All product names, logos and brands are property of their respective owners. CONTROLLO. is an independent project and
+is not affiliated with, endorsed by or sponsored by any of the services it can display.

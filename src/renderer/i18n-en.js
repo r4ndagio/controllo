@@ -1,0 +1,247 @@
+'use strict';
+/**
+ * Traduzione inglese di CONTROLLO. – dizionario italiano → inglese condiviso tra
+ * interfaccia (window.I18N_EN) e processo principale (require).
+ * Le chiavi sono i testi italiani esattamente come compaiono nell'interfaccia.
+ */
+(function (root) {
+  const EN = {
+    // ---- generale
+    'Servizio': 'Service', 'Servizi': 'Services', 'Aggiungi': 'Add', 'Modifica': 'Edit', 'Modifica…': 'Edit…',
+    'Chiudi': 'Close', 'Conferma': 'Confirm', 'Annulla': 'Cancel', 'Salva': 'Save', 'Rimuovi': 'Remove', 'Elimina': 'Delete',
+    'Applica': 'Apply', 'Attiva': 'Activate', 'Attiva ✓': 'Active ✓', 'Attivo': 'Enabled', 'Disattiva': 'Turn off', 'Riprova': 'Retry',
+    'Ricarica': 'Reload', 'Riavvia': 'Restart', 'Imposta': 'Set', 'Errore': 'Error', 'Nessun risultato': 'No results',
+    'Testo': 'Text', 'Nome': 'Name', 'Icona': 'Icon', 'Colore': 'Color', 'Zoom': 'Zoom', 'Proxy': 'Proxy', 'Password': 'Password',
+    'Cartella': 'Folder', 'Questo PC': 'This PC', 'Versione': 'Version', 'Sistema': 'System', 'Dati': 'Data', 'Area': 'Workspace',
+    'Sync': 'Sync', 'Oggi': 'Today', 'Ieri': 'Yesterday', 'Mai': 'Never', 'Svuota': 'Clear', 'Importa': 'Import',
+    'Importa…': 'Import…', 'Esporta…': 'Export…', 'Backup': 'Backup', 'Badge': 'Badges', 'Tema': 'Theme', 'Lingua': 'Language',
+
+    // ---- barra laterale e strumenti
+    'Aree di lavoro': 'Workspaces', 'Tutti i servizi': 'All services', 'Nuova area di lavoro…': 'New workspace…',
+    'Gestisci aree di lavoro': 'Manage workspaces', 'Gestisci aree di lavoro…': 'Manage workspaces…', 'Nuova area di lavoro': 'New workspace',
+    'Nome (es. Lavoro, Personale)': 'Name (e.g. Work, Personal)', 'Aggiungi servizio (Ctrl+N)': 'Add service (Ctrl+N)',
+    'Attività (Ctrl+T)': 'Tasks (Ctrl+T)', 'Centro notifiche (Ctrl+Shift+N)': 'Notification Center (Ctrl+Shift+N)',
+    'Non disturbare (Ctrl+Shift+M)': 'Do Not Disturb (Ctrl+Shift+M)', 'Blocca (Ctrl+Shift+L)': 'Lock (Ctrl+Shift+L)',
+    'Impostazioni (Ctrl+,)': 'Settings (Ctrl+,)', 'Non disturbare attivo – clic per disattivare (Ctrl+Shift+M)': 'Do Not Disturb is on – click to turn off (Ctrl+Shift+M)',
+    'Attiva Non disturbare (Ctrl+Shift+M)': 'Turn on Do Not Disturb (Ctrl+Shift+M)', 'Notifiche disattivate': 'Notifications off',
+    'Audio disattivato': 'Audio muted', 'Nuova attività': 'New activity', 'Servizi': 'Services',
+    'Trova nella pagina…': 'Find in page…', 'Precedente (Shift+Invio)': 'Previous (Shift+Enter)', 'Successivo (Invio)': 'Next (Enter)', 'Chiudi (Esc)': 'Close (Esc)',
+
+    // ---- stato del servizio e benvenuto
+    'Il servizio si è chiuso inaspettatamente.': 'The service closed unexpectedly.', 'Errore di rete': 'Network error',
+    'Il servizio non viene caricato e non riceve notifiche.': 'The service is not loaded and receives no notifications.',
+    'Attiva servizio': 'Enable service', 'Impossibile caricare il servizio': "Couldn't load the service", 'Controlla la connessione.': 'Check your connection.',
+    'Benvenuto in': 'Welcome to', 'Sfoglia tutti i servizi': 'Browse all services',
+    "Tutte le tue chat, email e strumenti di lavoro in un'unica finestra. Ogni servizio ha la sua sessione isolata: puoi aggiungere anche più account dello stesso servizio.":
+      'All your chats, email and work tools in one window. Every service has its own isolated session, so you can add several accounts of the same service.',
+
+    // ---- notifiche e azioni
+    'Hai un nuovo messaggio': 'You have a new message', 'Non disturbare attivato: notifiche silenziate': 'Do Not Disturb on: notifications silenced',
+    'Non disturbare disattivato': 'Do Not Disturb off', 'Il servizio verrà eliminato insieme a cookie e dati di accesso salvati.': 'The service will be deleted along with its cookies and saved sign-ins.',
+    'Verrai disconnesso: cookie, cache e archiviazione locale del servizio saranno eliminati.': "You'll be signed out: the service's cookies, cache and local storage will be deleted.",
+    'Cancella dati': 'Clear data', 'Dati del servizio cancellati': 'Service data cleared',
+
+    // ---- menu contestuale del servizio
+    'Torna alla home': 'Go to home page', 'Disattiva notifiche': 'Turn off notifications', 'Attiva notifiche': 'Turn on notifications',
+    'Riattiva audio': 'Unmute', 'Disattiva audio': 'Mute', 'Tema scuro forzato': 'Force dark theme', 'Iberna (libera memoria)': 'Hibernate (free memory)',
+    'Risveglia': 'Wake up', 'Disattiva servizio': 'Disable service', 'Apri nel browser': 'Open in browser', 'Strumenti sviluppatore': 'Developer tools',
+    'Cancella dati e disconnetti': 'Clear data and sign out', 'Rimuovi servizio': 'Remove service',
+
+    // ---- catalogo
+    'Cerca tra i servizi…': 'Search services…', 'Nessun servizio trovato.': 'No service found.', 'Sito personalizzato': 'Custom website',
+    'Aggiungi come sito personalizzato': 'Add as a custom website', 'Aggiungi un servizio': 'Add a service',
+    'Messaggi': 'Messaging', 'Social': 'Social', 'Lavoro': 'Work', 'Email': 'Email', 'Produttività': 'Productivity', 'Sviluppo': 'Development', 'AI': 'AI', 'Altro': 'Other',
+
+    // ---- scheda del servizio
+    'Scegli un colore': 'Pick a color', 'Immagine troppo grande (max 1 MB)': 'Image too large (max 1 MB)',
+    'Sfumato': 'Gradient', 'Chiaro': 'Light', 'Scuro': 'Dark', 'Tenue': 'Soft', 'Bianco e nero': 'Black & white',
+    'Icona del sito': 'Website icon', 'La tua immagine': 'Your image', 'Cambia…': 'Change…', 'Carica…': 'Upload…',
+    'Colore originale del servizio': "Service's original color", 'Indirizzo (URL)': 'Address (URL)',
+    "Inserisci l'indirizzo del tuo team o server.": 'Enter your team or server address.',
+    'Puoi cambiarlo per usare un indirizzo diverso (es. workspace specifico).': 'You can change it to use a different address (e.g. a specific workspace).',
+    "Le icone riempiono tutto lo squircle. Puoi caricare PNG, JPG, WEBP o SVG (max 1 MB); un'immagine quadrata di almeno 256 px è l'ideale.":
+      'Icons fill the whole squircle. You can upload PNG, JPG, WEBP or SVG (max 1 MB); a square image of at least 256 px works best.',
+    'Comportamento': 'Behavior', 'Servizio attivo': 'Service enabled', 'Se disattivato non viene caricato.': "When off, it isn't loaded.",
+    'Notifiche': 'Notifications', 'Mostra le notifiche desktop di questo servizio.': "Show this service's desktop notifications.",
+    'Silenzia suoni e chiamate del servizio.': "Silence the service's sounds and calls.", 'Mostra badge non letti': 'Show unread badge',
+    'Includi nel totale': 'Include in total', "Conta i non letti nell'icona della barra delle applicazioni.": 'Count unread messages on the taskbar icon.',
+    'Carica solo quando aperto': 'Load only when opened', 'Risparmia memoria: il servizio parte ibernato.': 'Saves memory: the service starts hibernated.',
+    'Aspetto e avanzate': 'Appearance and advanced', 'Inverte i colori del sito (sperimentale).': "Inverts the site's colors (experimental).",
+    'es. http://proxy:8080 oppure socks5://127.0.0.1:1080': 'e.g. http://proxy:8080 or socks5://127.0.0.1:1080', 'Vuoto = proxy di sistema.': 'Empty = system proxy.',
+    'CSS personalizzato': 'Custom CSS', '/* es. nascondi banner */\n.banner { display: none !important; }': '/* e.g. hide a banner */\n.banner { display: none !important; }',
+    'Inserisci un indirizzo valido (https://…)': 'Enter a valid address (https://…)', 'Aggiungi servizio': 'Add service',
+
+    // ---- impostazioni
+    'Impostazioni': 'Settings', 'Generale': 'General', 'Aspetto': 'Appearance', 'Sicurezza': 'Security', 'Scorciatoie': 'Shortcuts',
+    'Sincronizzazione': 'Sync', 'Informazioni': 'About',
+    'Italiano': 'Italian', 'Inglese (USA)': 'English (US)', 'Inglese (UK)': 'English (UK)', 'Tedesco': 'German', 'Francese': 'French',
+    'Spagnolo': 'Spanish', 'Portoghese (BR)': 'Portuguese (BR)', 'Portoghese': 'Portuguese', 'Olandese': 'Dutch', 'Polacco': 'Polish',
+    "Lingua dell'interfaccia": 'Interface language', 'Automatica (come Windows)': 'Automatic (same as Windows)',
+    'Avvio': 'Startup', "Avvia all'accesso a Windows": 'Start when you sign in to Windows',
+    "CONTROLLO. parte in background all'avvio del PC.": 'CONTROLLO. starts in the background when your PC starts.',
+    'Avvia ridotto a icona': 'Start minimized', 'Finestra e area di notifica': 'Window and system tray',
+    "Mostra icona nell'area di notifica": 'Show icon in the system tray', "Chiudi nell'area di notifica": 'Close to the system tray',
+    "La X nasconde la finestra invece di chiudere l'app.": 'The X hides the window instead of quitting the app.',
+    "Riduci nell'area di notifica": 'Minimize to the system tray', 'Controllo ortografico': 'Spell check', 'Prestazioni': 'Performance',
+    'Mantieni attivi i servizi delle altre aree di lavoro': 'Keep services in other workspaces running',
+    'Se disattivato, cambiando area i servizi nascosti vengono ibernati.': 'When off, hidden services are hibernated when you switch workspace.',
+    'Accelerazione hardware': 'Hardware acceleration', 'Richiede il riavvio.': 'Requires a restart.',
+    'Riavvia CONTROLLO. per applicare la modifica': 'Restart CONTROLLO. to apply the change',
+    'Abilita notifiche': 'Enable notifications', 'Non disturbare': 'Do Not Disturb', 'Silenzia temporaneamente tutte le notifiche.': 'Temporarily silence all notifications.',
+    'Mostra anteprima del messaggio': 'Show message preview', 'Se disattivato le notifiche non mostrano mittente e testo.': "When off, notifications don't show sender and text.",
+    'Notifiche silenziose': 'Silent notifications', 'Nessun suono di sistema.': 'No system sound.', 'Centro notifiche': 'Notification Center',
+    'Salva la cronologia delle notifiche': 'Keep notification history',
+    'Le ritrovi nel Centro notifiche (Ctrl+Shift+N), anche quelle arrivate in Non disturbare. Restano solo su questo PC.':
+      'Find them in the Notification Center (Ctrl+Shift+N), including those received during Do Not Disturb. They stay on this PC only.',
+    'Conserva per': 'Keep for', '1 giorno': '1 day', '7 giorni': '7 days', '30 giorni': '30 days', '90 giorni': '90 days',
+    'Svuota cronologia': 'Clear history', 'Badge sulla barra delle applicazioni': 'Taskbar badge',
+    "Mostra il numero di messaggi non letti sull'icona.": 'Show the number of unread messages on the icon.',
+    'Includi attività indirette': 'Include indirect activity', 'Es. canali con nuovi messaggi senza menzioni.': 'E.g. channels with new messages but no mentions.',
+    'Le notifiche funzionano correttamente ✓': 'Notifications are working ✓', 'Invia notifica di prova': 'Send test notification',
+    'Come il sistema': 'Same as system', 'Colore principale': 'Accent color', 'Barra laterale': 'Sidebar', 'Dimensione icone': 'Icon size',
+    'Piccole': 'Small', 'Normali': 'Normal', 'Grandi': 'Large', 'Mostra i nomi dei servizi': 'Show service names',
+    'Sposta su': 'Move up', 'Sposta giù': 'Move down', 'Nessun servizio ancora.': 'No services yet.',
+    "Raggruppa i servizi (es. Lavoro / Personale) e passa da un gruppo all'altro con Ctrl+Alt+1…9.": 'Group your services (e.g. Work / Personal) and switch between groups with Ctrl+Alt+1…9.',
+    'I servizi non verranno rimossi.': "Services won't be removed.",
+    'Apri il servizio n.': 'Open service no.', 'Servizio successivo / precedente': 'Next / previous service', 'Ricerca rapida (servizi e comandi)': 'Quick search (services and commands)',
+    'Ricarica servizio': 'Reload service', 'Trova nella pagina': 'Find in page', 'Home del servizio': 'Service home page', 'Indietro / Avanti': 'Back / Forward',
+    'Mostra/nascondi attività': 'Show/hide tasks', 'Cambia area di lavoro': 'Switch workspace', 'Blocca': 'Lock', 'DevTools del servizio': 'Service DevTools',
+    'Clic centrale su icona': 'Middle-click on icon', 'Schermo intero': 'Full screen', 'Scorciatoie da tastiera': 'Keyboard shortcuts',
+    'Backup della configurazione': 'Configuration backup',
+    'Esporta servizi, aree di lavoro, attività e impostazioni in un file JSON. Le sessioni di accesso (cookie) e la password di blocco non vengono esportate.':
+      "Export services, workspaces, tasks and settings to a JSON file. Sign-in sessions (cookies) and the lock password aren't exported.",
+    'Configurazione esportata': 'Configuration exported', 'Importare una configurazione?': 'Import a configuration?',
+    'Servizi e aree di lavoro attuali verranno sostituiti.': 'Your current services and workspaces will be replaced.',
+    'Tutti i tuoi servizi, un solo posto.': 'All your services, one place.',
+
+    // ---- sicurezza
+    'Nuova password (min. 4 caratteri)': 'New password (min. 4 characters)', 'Ripeti la nuova password': 'Repeat the new password',
+    'Password attuale': 'Current password', 'Le password non coincidono.': "Passwords don't match.", 'Password di blocco salvata': 'Lock password saved',
+    'Blocco rimosso': 'Lock removed', 'Blocco con password': 'Password lock',
+    'Blocca CONTROLLO. per nascondere chat e email quando ti allontani. I servizi restano connessi e le notifiche arrivano senza anteprima.':
+      'Lock CONTROLLO. to hide chats and email when you step away. Services stay connected and notifications arrive without a preview.',
+    'Cambia password': 'Change password', 'Imposta password': 'Set password', 'Rimuovi blocco': 'Remove lock', 'Blocca ora': 'Lock now',
+    'Blocco automatico': 'Auto-lock', 'Dopo un periodo di inattività del PC.': 'After a period of PC inactivity.',
+    '1 minuto': '1 minute', '5 minuti': '5 minutes', '10 minuti': '10 minutes', '15 minuti': '15 minutes', '30 minuti': '30 minutes', '1 ora': '1 hour',
+    "Blocca all'avvio": 'Lock at startup', 'Imposta prima una password di blocco': 'Set a lock password first',
+    'CONTROLLO. è bloccato': 'CONTROLLO. is locked', 'Inserisci la password per sbloccare': 'Enter your password to unlock', 'Sblocca': 'Unlock',
+    'Password errata': 'Wrong password', 'La password deve avere almeno 4 caratteri.': 'The password must be at least 4 characters.',
+    'Password attuale errata.': 'Current password is wrong.',
+
+    // ---- ricerca rapida
+    'Disattiva Non disturbare': 'Turn off Do Not Disturb', 'Attiva Non disturbare': 'Turn on Do Not Disturb', 'Attività': 'Tasks',
+    'Sincronizza ora': 'Sync now', 'Blocca CONTROLLO.': 'Lock CONTROLLO.', 'Ricarica servizio attivo': 'Reload active service',
+    'Vai a un servizio o esegui un comando…': 'Go to a service or run a command…', '↑↓ per navigare': '↑↓ to navigate',
+    'Invio per aprire': 'Enter to open', 'Esc per chiudere': 'Esc to close',
+
+    // ---- attività
+    'Nuova attività… (Invio)': 'New task… (Enter)', 'Modifica attività': 'Edit task', 'Nessuna attività. Annota qui le cose da fare mentre chatti.': 'No tasks. Jot down your to-dos here while you chat.',
+    'Rimuovi completate': 'Remove completed',
+
+    // ---- centro notifiche
+    'Notifiche': 'Notifications', 'Cerca nelle notifiche…': 'Search notifications…', 'Segna tutte come lette': 'Mark all as read',
+    'Svuotare la cronologia?': 'Clear history?', 'Tutte le notifiche salvate verranno eliminate.': 'All saved notifications will be deleted.',
+    'Tutte': 'All', 'Da leggere': 'Unread', 'Nessuna notifica corrisponde ai filtri.': 'No notifications match the filters.',
+    'Qui trovi tutte le notifiche dei tuoi servizi, anche quelle arrivate in "Non disturbare".': 'All your services\' notifications land here, including those received during "Do Not Disturb".',
+    'La cronologia delle notifiche è disattivata (Impostazioni › Notifiche).': 'Notification history is off (Settings › Notifications).',
+    'Apri nel servizio': 'Open in the service', 'Arrivata mentre le notifiche erano silenziate': 'Received while notifications were silenced',
+    '• silenziata': '• silenced', 'Tutto letto': 'All read',
+
+    // ---- sincronizzazione
+    'Configurazione aggiornata, ricarico…': 'Configuration updated, reloading…', 'Sincronizzazione non riuscita': 'Sync failed',
+    'Configurazione modificata su due PC': 'Configuration changed on two PCs',
+    "Le modifiche fatte su questo PC dall'ultima sincronizzazione andranno perse.": 'Changes made on this PC since the last sync will be lost.',
+    'Configurazione di questo PC inviata': "This PC's configuration was sent", 'Invio non riuscito': 'Sending failed',
+    'Mantieni quella di questo PC': "Keep this PC's version", 'Sovrascrive la configurazione condivisa.': 'Overwrites the shared configuration.',
+    'Sincronizzazione tra PC': 'Sync between PCs',
+    'Tieni servizi, aree di lavoro, attività e impostazioni uguali su più computer. CONTROLLO. salva un file cifrato in una cartella sincronizzata (OneDrive, Google Drive, Dropbox o una cartella di rete) e lo legge dagli altri PC.':
+      'Keep services, workspaces, tasks and settings the same on several computers. CONTROLLO. saves an encrypted file in a synced folder (OneDrive, Google Drive, Dropbox or a network folder) and reads it from your other PCs.',
+    'Nessuna cartella scelta': 'No folder selected', 'Password di sincronizzazione (min. 8 caratteri)': 'Sync password (min. 8 characters)',
+    'Ripeti la password': 'Repeat the password', 'Attiva sincronizzazione': 'Turn on sync', "Configurazione importata dall'altro PC, ricarico…": 'Configuration imported from the other PC, reloading…',
+    'Sincronizzazione attiva': 'Sync is on', 'Scegli una cartella.': 'Choose a folder.', 'Trovata una configurazione esistente': 'Existing configuration found',
+    'Usa quella (consigliato su un nuovo PC)': 'Use it (recommended on a new PC)',
+    "I servizi di questo PC vengono sostituiti. Dovrai solo rifare l'accesso ai servizi.": "This PC's services are replaced. You'll only need to sign in to each service again.",
+    'Sostituiscila con quella di questo PC': "Replace it with this PC's version", 'La configurazione condivisa viene sovrascritta.': 'The shared configuration is overwritten.',
+    'Cartella condivisa': 'Shared folder', 'Scegli cartella…': 'Choose folder…',
+    'Sugli altri PC scegli la stessa cartella (sincronizzata) e la stessa password.': 'On your other PCs, choose the same (synced) folder and the same password.',
+    '✓ Sincronizzati: servizi, icone, aree di lavoro, attività, impostazioni.': '✓ Synced: services, icons, workspaces, tasks, settings.',
+    '✗ Non sincronizzati: accessi ai servizi (vanno rifatti su ogni PC), password di blocco, cronologia notifiche, avvio con Windows e Non disturbare.':
+      '✗ Not synced: service sign-ins (needed on each PC), lock password, notification history, start with Windows and Do Not Disturb.',
+    'Il file è cifrato (AES-256): senza la password nessuno può leggerlo, nemmeno dal cloud.': 'The file is encrypted (AES-256): without the password nobody can read it, not even from the cloud.',
+    "Configurazione aggiornata dall'altro PC, ricarico…": 'Configuration updated from the other PC, reloading…', 'Modifiche inviate': 'Changes sent',
+    'Già tutto sincronizzato': 'Everything is already in sync', 'Problema di sincronizzazione': 'Sync problem',
+    "Le modifiche vengono inviate automaticamente dopo pochi secondi; quelle fatte su altri PC vengono applicate all'avvio oppure ti viene chiesto se applicarle subito.":
+      'Changes are sent automatically after a few seconds; changes made on other PCs are applied at startup, or you are asked whether to apply them right away.',
+    'Disattivare la sincronizzazione?': 'Turn off sync?', 'Questo PC smetterà di inviare e ricevere modifiche. Il file nella cartella condivisa non viene eliminato.':
+      "This PC will stop sending and receiving changes. The file in the shared folder isn't deleted.",
+    'Sincronizzazione disattivata': 'Sync turned off',
+    // errori restituiti dal processo principale
+    'Cartella non trovata.': 'Folder not found.', 'La password deve avere almeno 8 caratteri.': 'The password must be at least 8 characters.',
+    'Cifratura di sistema non disponibile su questo PC.': 'System encryption is not available on this PC.',
+    'Password di sincronizzazione errata (o file danneggiato).': 'Wrong sync password (or damaged file).',
+    'Il file di sincronizzazione non è valido.': 'The sync file is not valid.', 'Dati di sincronizzazione non validi.': 'Invalid sync data.',
+    'Password non disponibile: riattiva la sincronizzazione.': 'Password not available: turn sync on again.', 'Sincronizzazione non attiva.': 'Sync is not on.',
+    'Nessun file di sincronizzazione nella cartella.': 'No sync file in the folder.', 'File non valido: servizi mancanti.': 'Invalid file: services missing.',
+
+    // ---- processo principale: menu, area di notifica, finestre
+    'Nessun suggerimento': 'No suggestions', 'Apri link nel browser': 'Open link in browser', 'Copia indirizzo link': 'Copy link address',
+    'Copia immagine': 'Copy image', 'Salva immagine con nome…': 'Save image as…', 'Ripeti': 'Redo', 'Taglia': 'Cut', 'Copia': 'Copy',
+    'Incolla': 'Paste', 'Incolla senza formattazione': 'Paste without formatting', 'Seleziona tutto': 'Select all', 'Indietro': 'Back', 'Avanti': 'Forward',
+    'Ispeziona elemento': 'Inspect element', 'Mostra CONTROLLO.': 'Show CONTROLLO.', 'Esci': 'Quit', 'Aggiungi servizio…': 'Add service…',
+    'Ricerca rapida…': 'Quick search…', 'Impostazioni…': 'Settings…', 'Servizio successivo': 'Next service', 'Servizio precedente': 'Previous service',
+    'Visualizza': 'View', 'Aumenta zoom': 'Zoom in', 'Aumenta zoom (=)': 'Zoom in (=)', 'Riduci zoom': 'Zoom out', 'Zoom predefinito': 'Actual size',
+    'Strumenti sviluppatore del servizio': 'Service developer tools', 'Strumenti sviluppatore di CONTROLLO.': 'CONTROLLO. developer tools',
+    'Ricarica CONTROLLO.': 'Reload CONTROLLO.', 'Aiuto': 'Help', 'Informazioni su CONTROLLO.': 'About CONTROLLO.',
+    'Scegli la cartella di sincronizzazione (es. OneDrive)': 'Choose the sync folder (e.g. OneDrive)', 'Esporta configurazione': 'Export configuration',
+    'Importa configurazione': 'Import configuration',
+  };
+
+  // testi con parti variabili: [espressione, sostituzione]
+  const PATTERNS = [
+    [/^Area di lavoro: Tutti i servizi$/, 'Workspace: All services'], [/^Area di lavoro: (.+)$/, 'Workspace: $1'],
+    [/^Proxy non valido per (.+)$/, 'Invalid proxy for $1'], [/^Errore di rete \((.+)\)$/, 'Network error ($1)'],
+    [/^(.+) è disattivato$/, '$1 is disabled'], [/^Caricamento di (.+)…$/, 'Loading $1…'],
+    [/^L'area di lavoro "(.+)" non contiene ancora servizi\. Aggiungine uno o assegna quelli esistenti dalle impostazioni\.$/, 'The "$1" workspace has no services yet. Add one, or assign existing ones in Settings.'],
+    [/^Nuovo messaggio su (.+)$/, 'New message on $1'], [/^(.+) ibernato: libera memoria finché non lo riapri$/, '$1 hibernated: memory is freed until you open it again'],
+    [/^Rimuovere (.+)\?$/, 'Remove $1?'], [/^(.+) rimosso$/, '$1 removed'], [/^Cancellare i dati di (.+)\?$/, 'Clear data for $1?'],
+    [/^(.+) aggiunto$/, '$1 added'], [/^Aggiungi (.+)$/, 'Add $1'], [/^Impostazioni di (.+)$/, '$1 settings'],
+    [/^Area "(.+)" creata\. Aggiungi servizi dalle impostazioni o dalla scheda del servizio\.$/, 'Workspace "$1" created. Add services from Settings or from a service\'s settings.'],
+    [/^(\d+) notifiche salvate$/, '$1 saved notifications'], [/^Notifica di prova da (.+) ✓$/, 'Test notification from $1 ✓'],
+    [/^Servizi \((\d+)\)$/, 'Services ($1)'], [/^Eliminare "(.+)"\?$/, 'Delete "$1"?'], [/^Importati (\d+) servizi$/, 'Imported $1 services'],
+    [/^Area: (.+)$/, 'Workspace: $1'], [/^(\d+) non letti$/, '$1 unread'], [/^(\d+) da fare$/, '$1 to do'],
+    [/^Centro notifiche – (\d+) da leggere \(Ctrl\+Shift\+N\)$/, 'Notification Center – $1 unread (Ctrl+Shift+N)'],
+    [/^(\d+) da leggere$/, '$1 unread'], [/^Conservate (\d+) giorni$/, 'Kept for $1 days'],
+    [/^Configurazione modificata su (.+) \((.+)\)$/, 'Configuration changed on $1 ($2)'],
+    [/^Hai fatto modifiche qui, ma anche (.+) ha aggiornato la configurazione \((.+)\)\. Quale vuoi tenere\?$/, 'You made changes here, but $1 also updated the configuration ($2). Which one do you want to keep?'],
+    [/^Usa quella di (.+)$/, "Use $1's version"],
+    [/^In questa cartella c'è già la configurazione di (.+?)(?: \((.+)\))? con (.+) servizi\.$/, 'This folder already has the configuration of $1 with $3 services.'],
+    [/^Ultima sincronizzazione: (.+) · ultimo aggiornamento da (.+)$/, 'Last sync: $1 · last update from $2'], [/^Ultima sincronizzazione: mai$/, 'Last sync: never'],
+    [/^Ultima sincronizzazione: (.+)$/, 'Last sync: $1'], [/^Scrittura non riuscita: (.+)$/, 'Write failed: $1'],
+    [/^Zoom (\d+)%$/, 'Zoom $1%'], [/^Errore di avvio: ([\s\S]+)$/, 'Startup error: $1'],
+    // processo principale
+    [/^Aggiungi "(.+)" al dizionario$/, 'Add "$1" to dictionary'], [/^Cerca "(.+)" sul web$/, 'Search the web for "$1"'],
+    [/^Servizio (\d+)$/, 'Service $1'], [/^Area (\d+)$/, 'Workspace $1'], [/^(\d+) messaggi non letti$/, '$1 unread messages'],
+    [/^CONTROLLO\. – (\d+) non letti$/, 'CONTROLLO. – $1 unread'],
+  ];
+  const INNER = [[/\bun altro PC\b/g, 'another PC'], [/\baltro PC\b/g, 'other PC']];
+
+  /** traduce un testo italiano in inglese (se non c'è traduzione restituisce il testo originale) */
+  function tr(s) {
+    if (typeof s !== 'string') return s;
+    const key = s.trim();
+    if (!key) return s;
+    let out = Object.prototype.hasOwnProperty.call(EN, key) ? EN[key] : undefined;
+    if (out === undefined) {
+      for (const [re, rep] of PATTERNS) {
+        if (re.test(key)) { out = key.replace(re, rep); break; }
+      }
+      if (out !== undefined) for (const [re, rep] of INNER) out = out.replace(re, rep);
+    }
+    if (out === undefined) return s;
+    return s.replace(key, () => out);
+  }
+
+  const api = { EN, PATTERNS, tr };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.I18N_EN = api;
+}(typeof window !== 'undefined' ? window : globalThis));

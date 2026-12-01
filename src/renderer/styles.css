@@ -157,6 +157,31 @@ body.show-labels .service-item::before { top: calc(var(--icon-size) / 2 + 3px); 
 .svc-icon.has-img { background: #fff; }
 .svc-icon img { width: 74%; height: 74%; object-fit: contain; }
 .svc-icon.custom-img img { width: 100%; height: 100%; object-fit: cover; }
+/* icone a pieno squircle */
+.svc-icon.full { background: transparent; }
+.svc-icon.full img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.svc-icon.favicon { background: #fff; }
+
+/* selettore icone */
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.icon-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px;
+  border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); cursor: pointer;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.icon-opt:hover { border-color: var(--accent); transform: translateY(-1px); }
+.icon-opt.on { border-color: var(--accent); background: rgba(109, 93, 252, .1); box-shadow: 0 0 0 3px rgba(109, 93, 252, .18); }
+.icon-opt .svc-icon { --icon-size: 48px; }
+.icon-opt .lbl { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.icon-opt.on .lbl { color: var(--text); font-weight: 600; }
+.icon-opt .upload-ph { width: 100%; height: 100%; display: grid; place-items: center; border: 2px dashed var(--border); border-radius: 30%; color: var(--muted); background: var(--surface-2); }
+.icon-opt .upload-ph svg { width: 20px; height: 20px; }
+.swatches { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: pointer; padding: 0; }
+.swatch.on { box-shadow: 0 0 0 2px var(--accent); }
+.swatch.brand { position: relative; }
+.swatch.brand::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.6); }
+.swatches input[type=color] { width: 30px; height: 26px; padding: 1px; }
 .service-item:hover .svc-icon { border-radius: 24%; transform: translateY(-1px); }
 .service-item.active .svc-icon { border-radius: 24%; }
 .service-item.disabled .svc-icon, .service-item.hibernated .svc-icon { filter: grayscale(1); opacity: .45; }
