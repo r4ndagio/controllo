@@ -1,0 +1,45 @@
+{
+  "name": "controllo",
+  "productName": "CONTROLLO",
+  "version": "1.0.0",
+  "description": "CONTROLLO. – tutti i tuoi servizi di messaggistica e lavoro in un'unica app.",
+  "main": "src/main/main.js",
+  "author": "CONTROLLO",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.js",
+    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/service-preload.js && node --check src/main/sync.js &&node --check src/renderer/app.js && node --check src/renderer/recipes.js",
+    "dist": "npm run icon && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.controllo.app",
+    "productName": "CONTROLLO",
+    "electronLanguages": ["it", "en-US", "es", "fr", "de"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "signtoolOptions": {
+        "sign": "./scripts/sign.js"
+      }
+    },
+    "nsis": {
+      "artifactName": "CONTROLLO-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "CONTROLLO"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}
