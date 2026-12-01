@@ -138,25 +138,134 @@
   // ================================================================ icons
   function recipeOf(svc) { return RECIPES.find((r) => r.id === svc.recipe); }
 
-  function serviceIcon(svc, extraClass = '') {
-    const el = h('div', { class: `svc-icon ${extraClass}`, style: { background: svc.color || '#555' } });
-    const letter = (svc.name || '?').trim().charAt(0).toUpperCase() || '?';
-    const src = svc.icon || svc.favicon || faviconFor(svc.url);
-    if (src) {
-      const img = h('img', { src, alt: '', draggable: 'false' });
-      img.addEventListener('load', () => { el.classList.add('has-img'); if (svc.icon) el.classList.add('custom-img'); el.style.background = ''; });
-      img.addEventListener('error', () => { img.remove(); el.textContent = letter; });
-      el.append(img);
-    } else {
-      el.textContent = letter;
+  // Stili delle icone: tutti riempiono l'intero squircle e sono vettoriali (nitidi a ogni dimensione)
+  const ICON_STYLES = [
+    { id: 'color', label: 'Colore' },
+    { id: 'gradient', label: 'Sfumato' },
+    { id: 'light', label: 'Chiaro' },
+    { id: 'dark', label: 'Scuro' },
+    { id: 'soft', label: 'Tenue' },
+    { id: 'mono', label: 'Bianco e nero' },
+  ];
+
+  const brandFor = (svc) => (window.BRAND_ICONS || {})[svc.recipe || svc.id] || null;
+  const brandColor = (svc) => {
+    const b = brandFor(svc);
+    return b ? `#${b.hex}` : (recipeOf(svc)?.color || svc.color || '#64748B');
+  };
+  const svcColor = (svc) => (/^#[0-9a-f]{6}$/i.test(svc.color || '') ? svc.color : brandColor(svc));
+
+  function rgbOf(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function hexOf(rgb) { return `#${rgb.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('')}`; }
+  function mixColor(a, b, t) { const x = rgbOf(a); const y = rgbOf(b); return hexOf(x.map((v, i) => v + (y[i] - v) * t)); }
+  function luminance(hex) {
+    const [r, g, b] = rgbOf(hex).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const xmlEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function effectiveStyle(svc) {
+    if (svc.iconStyle === 'custom') return svc.icon ? 'custom' : 'color';
+    if (svc.iconStyle) return svc.iconStyle;
+    if (svc.icon) return 'custom';
+    return brandFor(svc) ? 'color' : 'favicon';
+  }
+
+  function glyphMarkup(svc, fill) {
+    const b = brandFor(svc);
+    if (b) return `<path transform="translate(23 23) scale(2.25)" fill="${fill}" d="${b.path}"/>`;
+    const letter = xmlEsc((svc.name || '?').trim().charAt(0).toUpperCase() || '?');
+    return `<text x="50" y="52" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" font-size="50" fill="${fill}">${letter}</text>`;
+  }
+
+  /** SVG 100×100 a pieno squircle per lo stile richiesto */
+  function iconSvg(svc, style) {
+    const c = svcColor(svc);
+    const lum = luminance(c);
+    let bg = c;
+    let fg = lum > 0.6 ? '#1c1d26' : '#ffffff';
+    let defs = '';
+    switch (style) {
+      case 'gradient':
+        defs = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixColor(c, '#ffffff', 0.28)}"/><stop offset="1" stop-color="${mixColor(c, '#000000', 0.3)}"/></linearGradient></defs>`;
+        bg = 'url(#g)';
+        break;
+      case 'light':
+        bg = '#ffffff';
+        fg = lum > 0.6 ? mixColor(c, '#000000', 0.45) : c;
+        break;
+      case 'dark':
+        bg = '#1c1d26';
+        fg = lum < 0.04 ? '#ffffff' : c;
+        break;
+      case 'soft':
+        bg = mixColor(c, '#ffffff', 0.84);
+        fg = lum > 0.6 ? mixColor(c, '#000000', 0.45) : c;
+        break;
+      case 'mono':
+        bg = '#111216';
+        fg = '#ffffff';
+        break;
+      default: break;
     }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}<rect width="100" height="100" fill="${bg}"/>${glyphMarkup(svc, fg)}</svg>`;
+  }
+  const svgUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+  /** sorgente immagine per uno stile (null = nessuna immagine disponibile) */
+  function iconSrc(svc, style = effectiveStyle(svc)) {
+    if (style === 'custom') return svc.icon || null;
+    if (style === 'favicon') return svc.favicon && /\.svg(\?|$)|^data:image\/svg/i.test(svc.favicon) ? svc.favicon : (faviconFor(svc.url) || svc.favicon || null);
+    return svgUrl(iconSvg(svc, style));
+  }
+
+  function serviceIcon(svc, extraClass = '') {
+    const el = h('div', { class: `svc-icon full ${extraClass}` });
+    const style = effectiveStyle(svc);
+    const src = iconSrc(svc, style);
+    const fallback = () => { el.replaceChildren(h('img', { src: svgUrl(iconSvg(svc, 'color')), alt: '', draggable: 'false' })); };
+    if (!src) { fallback(); return el; }
+    const img = h('img', { src, alt: '', draggable: 'false' });
+    if (style === 'favicon') el.classList.add('favicon');
+    img.addEventListener('error', fallback, { once: true });
+    el.append(img);
     return el;
+  }
+
+  /** PNG 256×256 (angoli arrotondati) per le notifiche di Windows: sempre nitido */
+  const pngCache = new Map();
+  async function iconPng(svc, size = 256) {
+    const style = effectiveStyle(svc);
+    if (style === 'favicon') return null; // immagine remota: la scarica il processo principale
+    const src = iconSrc(svc, style);
+    if (!src) return null;
+    const key = `${style}|${svcColor(svc)}|${svc.name}|${style === 'custom' ? src.length + src.slice(-40) : ''}`;
+    if (pngCache.has(key)) return pngCache.get(key);
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const x = c.getContext('2d');
+    x.beginPath();
+    x.roundRect(0, 0, size, size, size * 0.22);
+    x.clip();
+    const s = Math.max(size / (img.naturalWidth || size), size / (img.naturalHeight || size));
+    const w = (img.naturalWidth || size) * s;
+    const hgt = (img.naturalHeight || size) * s;
+    x.drawImage(img, (size - w) / 2, (size - hgt) / 2, w, hgt);
+    const url = c.toDataURL('image/png');
+    if (pngCache.size > 100) pngCache.clear();
+    pngCache.set(key, url);
+    return url;
   }
 
   function faviconFor(url) {
     try {
-      const hostname = new URL(url).hostname.replace(/^web\./, '');
-      return hostname ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128` : null;
+      const u = new URL(url);
+      const host = u.hostname.replace(/^web\./, '');
+      if (!host) return null;
+      return `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=256&url=${encodeURIComponent(`${u.protocol}//${host}`)}`;
     } catch { return null; }
   }
 
@@ -504,15 +613,15 @@
     recordNotification(svc, n, suppressed);
     if (suppressed) return;
     const hide = locked || !s.notificationPreview;
-    api.notify({
+    iconPng(svc).catch(() => null).then((png) => api.notify({
       serviceId: svc.id,
       notifId: n.id,
-      // icona personalizzata, altrimenti il logo del sito in alta risoluzione (PNG)
-      iconUrl: svc.icon || faviconFor(svc.url) || svc.favicon || '',
+      // la stessa icona della barra laterale, disegnata a 256 px (per "Icona del sito" la scarica il processo principale)
+      iconUrl: png || faviconFor(svc.url) || svc.favicon || '',
       title: hide ? svc.name : `${n.title || svc.name}`,
-      body: hide ? 'Hai un nuovo messaggio' : (n.body ? `${n.body}` : `Nuovo messaggio su ${svc.name}`),
+      body: hide ? I18N.tr('Hai un nuovo messaggio') : (n.body ? `${n.body}` : I18N.tr(`Nuovo messaggio su ${svc.name}`)),
       silent: !!(s.notificationsSilent || svc.muteAudio || n.silent),
-    });
+    }));
   }
 
   // ================================================================ actions
@@ -746,20 +855,44 @@
     const wsSel = new Set(isNew ? (S.activeWorkspace ? [S.activeWorkspace] : []) : S.workspaces.filter((w) => w.services.includes(draft.id)).map((w) => w.id));
 
     const preview = h('div');
-    const refreshPreview = () => preview.replaceChildren(serviceIcon(draft));
-    refreshPreview();
+    const picker = h('div', { class: 'icon-grid' });
+    const refreshPreview = () => { preview.replaceChildren(serviceIcon(draft)); renderPicker(); };
 
     const name = h('input', { type: 'text', value: draft.name, autofocus: true, oninput: (e) => { draft.name = e.target.value; refreshPreview(); } });
     const url = h('input', { type: 'url', value: draft.url, placeholder: rec?.placeholder || 'https://', oninput: (e) => { draft.url = e.target.value.trim(); } });
-    const color = h('input', { type: 'color', value: draft.color || '#64748B', oninput: (e) => { draft.color = e.target.value; refreshPreview(); } });
-    const fileIn = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => {
+    const color = h('input', { type: 'color', value: svcColor(draft), title: 'Scegli un colore', oninput: (e) => { draft.color = e.target.value; refreshPreview(); } });
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml,image/gif', hidden: true, onchange: (e) => {
       const f = e.target.files[0];
+      e.target.value = '';
       if (!f) return;
       if (f.size > 1024 * 1024) { toast('Immagine troppo grande (max 1 MB)', { error: true }); return; }
       const reader = new FileReader();
-      reader.onload = () => { draft.icon = reader.result; refreshPreview(); };
+      reader.onload = () => { draft.icon = reader.result; draft.iconStyle = 'custom'; refreshPreview(); };
       reader.readAsDataURL(f);
     } });
+
+    const SWATCHES = ['#6d5dfc', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#111216', '#64748b'];
+    const swatchRow = h('div', { class: 'swatches' });
+    const setColor = (c) => { draft.color = c; color.value = c; refreshPreview(); };
+    function renderPicker() {
+      const current = effectiveStyle(draft);
+      const tile = (id, label, src, onclick, extra) => h('button', {
+        class: `icon-opt${current === id ? ' on' : ''}`, type: 'button', title: label, onclick,
+      }, h('span', { class: `svc-icon full${id === 'favicon' ? ' favicon' : ''}` }, src ? h('img', { src, alt: '', draggable: 'false' }) : extra), h('span', { class: 'lbl' }, label));
+      picker.replaceChildren(...[
+        ...ICON_STYLES.map((st) => tile(st.id, st.label, svgUrl(iconSvg(draft, st.id)), () => { draft.iconStyle = st.id; refreshPreview(); })),
+        tile('favicon', 'Icona del sito', iconSrc(draft, 'favicon'), () => { draft.iconStyle = 'favicon'; refreshPreview(); }),
+        draft.icon ? tile('custom', 'La tua immagine', draft.icon, () => { draft.iconStyle = 'custom'; refreshPreview(); }) : null,
+        tile('upload', draft.icon ? 'Cambia…' : 'Carica…', null, () => fileIn.click(), h('span', { class: 'upload-ph', html: ICON.upload })),
+      ].filter(Boolean));
+      const brand = brandColor(draft);
+      swatchRow.replaceChildren(
+        h('button', { class: `swatch brand${svcColor(draft).toLowerCase() === brand.toLowerCase() ? ' on' : ''}`, type: 'button', title: 'Colore originale del servizio', style: { background: brand }, onclick: () => setColor(brand) }),
+        ...SWATCHES.map((c) => h('button', { class: `swatch${svcColor(draft).toLowerCase() === c ? ' on' : ''}`, type: 'button', title: c, style: { background: c }, onclick: () => setColor(c) })),
+        color,
+      );
+    }
+    refreshPreview();
 
     const toggle = (label, desc, key) => h('label', { class: 'toggle-row' },
       h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, label), desc ? h('div', { class: 'tr-desc' }, desc) : null),
@@ -774,12 +907,12 @@
           h('div', { class: 'field' }, h('label', {}, 'Nome'), name))),
       h('div', { class: 'field' }, h('label', {}, 'Indirizzo (URL)'), url,
         h('div', { class: 'hint' }, rec?.needsUrl ? 'Inserisci l\'indirizzo del tuo team o server.' : 'Puoi cambiarlo per usare un indirizzo diverso (es. workspace specifico).')),
-      h('div', { class: 'row' },
-        h('div', { class: 'field' }, h('label', {}, 'Colore'), color),
-        h('div', { class: 'field grow' }, h('label', {}, 'Icona personalizzata'),
-          h('div', { class: 'row' },
-            h('button', { class: 'btn', onclick: () => fileIn.click() }, h('span', { html: ICON.upload }), 'Scegli immagine…'),
-            h('button', { class: 'btn', onclick: () => { draft.icon = null; draft.favicon = null; refreshPreview(); } }, 'Ripristina'), fileIn))),
+      h('div', { class: 'field' },
+        h('span', { class: 'label' }, 'Icona'),
+        picker,
+        h('div', { class: 'row', style: { marginTop: '10px', alignItems: 'center' } },
+          h('span', { class: 'hint', style: { margin: 0 } }, 'Colore'), swatchRow, fileIn),
+        h('div', { class: 'hint' }, 'Le icone riempiono tutto lo squircle. Puoi caricare PNG, JPG, WEBP o SVG (max 1 MB); un\'immagine quadrata di almeno 256 px è l\'ideale.')),
       S.workspaces.length ? h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aree di lavoro'),
         h('div', { class: 'chips' }, S.workspaces.map((w) => {
           const chip = h('label', { class: `chip${wsSel.has(w.id) ? ' on' : ''}` },
@@ -893,7 +1026,7 @@
     const pane = h('div', { class: 'settings-pane' });
     const show = (id) => {
       nav.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
-      pane.replaceChildren(...[].concat(renderSettingsTab(id, () => show(id))));
+      pane.replaceChildren(...[].concat(renderSettingsTab(id, () => show(id))).flat(Infinity).filter((n) => n != null && n !== false));
       pane.scrollTop = 0;
     };
     SETTINGS_TABS.forEach((t) => nav.append(h('button', { 'data-tab': t.id, onclick: () => show(t.id) }, h('span', { html: t.icon }), t.label)));
@@ -928,6 +1061,10 @@
         const langSel = h('select', { onchange: (e) => setSetting('spellcheckLanguages', [e.target.value]) },
           LANGS.map(([v, l]) => h('option', { value: v, selected: (s.spellcheckLanguages || [])[0] === v }, l)));
         return [
+          h('div', { class: 'section-title' }, 'Lingua'),
+          h('div', { class: 'card' },
+            sSelect('Lingua dell\'interfaccia', null, 'language', [['auto', 'Automatica (come Windows)'], ['it', 'Italiano'], ['en', 'English']],
+              (v) => { setTimeout(() => location.reload(), 500); return v; })),
           h('div', { class: 'section-title' }, 'Avvio'),
           h('div', { class: 'card' },
             sToggle('Avvia all\'accesso a Windows', 'CONTROLLO. parte in background all\'avvio del PC.', 'launchAtStartup'),
@@ -965,7 +1102,11 @@
           h('div', { class: 'card' },
             sToggle('Badge sulla barra delle applicazioni', 'Mostra il numero di messaggi non letti sull\'icona.', 'taskbarBadge'),
             sToggle('Includi attività indirette', 'Es. canali con nuovi messaggi senza menzioni.', 'indirectInBadge')),
-          h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => api.notify({ serviceId: S.activeService || '', title: 'CONTROLLO.', body: 'Le notifiche funzionano correttamente ✓' }) }, h('span', { html: ICON.bell }), 'Invia notifica di prova')),
+          h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => {
+            const svc = svcById(S.activeService);
+            const png = svc ? await iconPng(svc).catch(() => null) : null;
+            api.notify({ serviceId: svc?.id || '', iconUrl: png || '', title: 'CONTROLLO.', body: I18N.tr(svc ? `Notifica di prova da ${svc.name} ✓` : 'Le notifiche funzionano correttamente ✓') });
+          } }, h('span', { html: ICON.bell }), 'Invia notifica di prova')),
         ];
       case 'appearance': {
         const accent = h('input', { type: 'color', value: s.accent || '#6d5dfc', oninput: (e) => setSetting('accent', e.target.value) });
@@ -1040,7 +1181,7 @@
           ['Clic centrale su icona', 'Ricarica servizio'], ['F11', 'Schermo intero'],
         ];
         return [h('div', { class: 'section-title' }, 'Scorciatoie da tastiera'),
-          h('table', { class: 'kbd-table' }, rows.map(([k, d]) => h('tr', {}, h('td', {}, k.split(' ').map((p) => (/^[/…]$/.test(p) ? ` ${p} ` : h('kbd', {}, p)))), h('td', {}, d))))];
+          h('table', { class: 'kbd-table' }, rows.map(([k, d]) => h('tr', {}, h('td', {}, /[+]|^F\d+$/.test(k) ? k.split(' ').map((p) => (/^[/…]$/.test(p) ? ` ${p} ` : h('kbd', {}, p))) : h('kbd', {}, k)), h('td', {}, d))))];
       }
       case 'sync':
         return renderSync(rerender);
@@ -1283,7 +1424,7 @@
     const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
     if (diff === 0) return 'Oggi';
     if (diff === 1) return 'Ieri';
-    return d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    return d.toLocaleDateString(I18N.locale, { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
   function highlight(text, q) {
@@ -1371,7 +1512,7 @@
         const day = dayLabel(n.ts);
         if (day !== lastDay) { nodes.push(h('li', { class: 'inbox-day' }, day)); lastDay = day; }
         const svc = svcById(n.serviceId);
-        const time = new Date(n.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+        const time = new Date(n.ts).toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' });
         nodes.push(h('li', { class: `inbox-item${n.read ? '' : ' unread'}`, title: 'Apri nel servizio', onclick: () => openFromInbox(n) },
           svc ? serviceIcon(svc) : null,
           h('div', { class: 'ib-main' },
@@ -1410,7 +1551,7 @@
     const key = `${info.updatedAt}|${info.conflict}`;
     if (!info.updatedAt || key === lastRemoteSeen || applyingRemote) return;
     lastRemoteSeen = key;
-    const when = new Date(info.updatedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+    const when = new Date(info.updatedAt).toLocaleString(I18N.locale, { dateStyle: 'short', timeStyle: 'short' });
     if (!info.conflict) {
       toast(`Configurazione modificata su ${info.device || 'un altro PC'} (${when})`, { action: { label: 'Applica', fn: applyRemoteConfig }, duration: 20000 });
       return;
@@ -1474,7 +1615,7 @@
       if (res.ok) { finish(res); return; }
       if (!res.needsChoice) { err.textContent = res.error || 'Errore'; return; }
       const r = res.remote || {};
-      const when = r.updatedAt ? new Date(r.updatedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      const when = r.updatedAt ? new Date(r.updatedAt).toLocaleString(I18N.locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
       let close;
       close = openModal({
         title: 'Trovata una configurazione esistente',
@@ -1509,14 +1650,14 @@
   }
 
   function syncEnabledView(st, rerender) {
-    const when = st.lastSync ? new Date(st.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai';
+    const when = st.lastSync ? new Date(st.lastSync).toLocaleString(I18N.locale, { dateStyle: 'short', timeStyle: 'short' }) : 'mai';
     const nowBtn = h('button', { class: 'btn primary', onclick: async () => {
       nowBtn.disabled = true;
       clearTimeout(saveTimer);
       const res = await api.sync.now();
       nowBtn.disabled = false;
       if (res.action === 'pulled') { toast('Configurazione aggiornata dall\'altro PC, ricarico…'); setTimeout(() => location.reload(), 600); return; }
-      if (res.action === 'conflict') { syncConflictDialog(res.remote || {}, res.remote?.updatedAt ? new Date(res.remote.updatedAt).toLocaleString('it-IT') : ''); return; }
+      if (res.action === 'conflict') { syncConflictDialog(res.remote || {}, res.remote?.updatedAt ? new Date(res.remote.updatedAt).toLocaleString(I18N.locale) : ''); return; }
       if (!res.ok) toast(res.error || 'Sincronizzazione non riuscita', { error: true });
       else toast(res.action === 'pushed' ? 'Modifiche inviate' : 'Già tutto sincronizzato');
       rerender();
@@ -1687,6 +1828,7 @@
     pruneHistory();
     if (S.activeWorkspace && !S.workspaces.some((w) => w.id === S.activeWorkspace)) S.activeWorkspace = null;
 
+    I18N.init(S.settings.language || 'auto');
     applyAppearance();
     bindEvents();
     renderTodos();

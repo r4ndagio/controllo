@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const Store = require('./store');
 const { logoPNG } = require('./icon');
 const { createSync } = require('./sync');
+const I18N_EN = require('../renderer/i18n-en.js');
 
 // Nome mostrato all'utente. Il nome tecnico resta "CONTROLLO": Windows elimina i punti finali
 // dai nomi di file/cartelle (eseguibile, collegamenti, cartella dati).
@@ -34,6 +35,7 @@ if (!app.requestSingleInstanceLock()) {
 // Stato persistente
 // ---------------------------------------------------------------------------
 const DEFAULT_SETTINGS = {
+  language: 'auto',
   launchAtStartup: false,
   startMinimized: false,
   closeToTray: true,
@@ -105,6 +107,24 @@ const trayIcons = {
   normal: nativeImage.createFromBuffer(logoPNG(32), { scaleFactor: 2 }),
   unread: nativeImage.createFromBuffer(logoPNG(32, { dot: true }), { scaleFactor: 2 }),
 };
+
+// ---- lingua: 'auto' segue Windows (italiano se è italiano, altrimenti inglese)
+function uiLang() {
+  const s = settings().language;
+  if (s === 'it' || s === 'en') return s;
+  let loc = '';
+  try { loc = app.getLocale() || ''; } catch { /* prima di ready */ }
+  return /^it\b/i.test(loc) ? 'it' : 'en';
+}
+const T = (s) => (uiLang() === 'en' ? I18N_EN.tr(s) : s);
+/** traduce le etichette di un modello di menu (anche i sottomenu) */
+function localize(template) {
+  return template.map((i) => ({
+    ...i,
+    ...(i.label ? { label: T(i.label) } : {}),
+    ...(Array.isArray(i.submenu) ? { submenu: localize(i.submenu) } : {}),
+  }));
+}
 
 function send(channel, ...args) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
@@ -253,7 +273,7 @@ function buildContextMenu(contents, p) {
   t.push({ label: 'Ricarica', click: () => contents.reload() });
   t.push({ type: 'separator' });
   t.push({ label: 'Ispeziona elemento', click: () => contents.inspectElement(p.x, p.y) });
-  return Menu.buildFromTemplate(t);
+  return Menu.buildFromTemplate(localize(t));
 }
 
 function setupGuestContents(contents) {
@@ -304,11 +324,18 @@ function boundsVisible(b) {
   ));
 }
 
+function clampSize(v, def, min, max) {
+  const n = Number(v) || def;
+  return Math.max(Math.min(min, max), Math.min(n, max));
+}
+
 function createWindow() {
   const saved = store.get('window') || {};
+  // mai più grande dell'area utile dello schermo (protegge da dimensioni salvate anomale)
+  const work = screen.getPrimaryDisplay().workAreaSize;
   const opts = {
-    width: saved.width || 1320,
-    height: saved.height || 840,
+    width: clampSize(saved.width, 1320, 760, work.width),
+    height: clampSize(saved.height, 840, 480, work.height),
     minWidth: 760,
     minHeight: 480,
     title: 'CONTROLLO.',
@@ -416,14 +443,14 @@ let lastBadge = { count: 0, indirect: 0 };
 function updateTrayMenu() {
   if (!tray) return;
   const s = settings();
-  tray.setContextMenu(Menu.buildFromTemplate([
+  tray.setContextMenu(Menu.buildFromTemplate(localize([
     { label: 'Mostra CONTROLLO.', click: showWindow },
     { type: 'separator' },
     { label: 'Non disturbare', type: 'checkbox', checked: !!s.dnd, click: () => send('menu', 'toggle-dnd') },
     { label: 'Blocca', enabled: !!store.get('security'), click: () => { send('menu', 'lock'); } },
     { type: 'separator' },
     { label: 'Esci', click: () => { app.isQuitting = true; app.quit(); } },
-  ]));
+  ])));
 }
 
 function createTray() {
@@ -512,7 +539,7 @@ function buildMenu() {
     },
     { label: 'Aiuto', submenu: [{ label: 'Informazioni su CONTROLLO.', click: a('settings', 'info') }] },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(localize(template)));
 }
 
 function applyBadge({ count = 0, indirect = 0, overlay = null }) {
@@ -520,7 +547,7 @@ function applyBadge({ count = 0, indirect = 0, overlay = null }) {
   if (win && !win.isDestroyed()) {
     if (process.platform === 'win32') {
       if (overlay && settings().taskbarBadge) {
-        win.setOverlayIcon(nativeImage.createFromDataURL(overlay), `${count} messaggi non letti`);
+        win.setOverlayIcon(nativeImage.createFromDataURL(overlay), T(`${count} messaggi non letti`));
       } else {
         win.setOverlayIcon(null, '');
       }
@@ -530,7 +557,7 @@ function applyBadge({ count = 0, indirect = 0, overlay = null }) {
   }
   if (tray) {
     tray.setImage(count > 0 || indirect > 0 ? trayIcons.unread : trayIcons.normal);
-    tray.setToolTip(count > 0 ? `CONTROLLO. – ${count} non letti` : 'CONTROLLO.');
+    tray.setToolTip(count > 0 ? T(`CONTROLLO. – ${count} non letti`) : 'CONTROLLO.');
   }
 }
 
@@ -595,7 +622,7 @@ ipcMain.handle('sync:status', () => sync.status());
 ipcMain.handle('sync:choose-folder', async () => {
   const st = sync.status();
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: 'Scegli la cartella di sincronizzazione (es. OneDrive)',
+    title: T('Scegli la cartella di sincronizzazione (es. OneDrive)'),
     defaultPath: st.folder || st.suggestedFolder || app.getPath('documents'),
     properties: ['openDirectory', 'createDirectory'],
   });
@@ -725,7 +752,7 @@ ipcMain.handle('lock:clear', (_e, current) => {
 
 ipcMain.handle('config:export', async () => {
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
-    title: 'Esporta configurazione',
+    title: T('Esporta configurazione'),
     defaultPath: `controllo-backup-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [{ name: 'JSON', extensions: ['json'] }],
   });
@@ -737,7 +764,7 @@ ipcMain.handle('config:export', async () => {
 
 ipcMain.handle('config:import', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: 'Importa configurazione', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }],
+    title: T('Importa configurazione'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }],
   });
   if (canceled || !filePaths[0]) return { ok: false };
   try {
