@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: GitHub draft release tag (vMAJOR.MINOR.PATCH)
+        description: Release tag (vMAJOR.MINOR.PATCH); the draft is created when missing
         required: true
         type: string
 
@@ -25,7 +25,15 @@ jobs:
       source: ${{ steps.draft.outputs.source }}
       release-id: ${{ steps.draft.outputs.release-id }}
     steps:
-      - name: Resolve the draft release
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            docs/release-notes
+            package.json
+          sparse-checkout-cone-mode: false
+      - name: Resolve or create the draft release
         id: draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -33,12 +41,33 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
-            ".[] | select(.draft and .tag_name == \"$TAG\")")
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            ".[] | select(.tag_name == \"$TAG\") | {id, draft, target_commitish}")
+          if [[ -n "$releases" ]] && jq -e 'select(.draft | not)' <<< "$releases" > /dev/null; then
+            echo "::error::$TAG is already published."
+            exit 1
+          fi
+          draft=$(jq -s 'map(select(.draft)) | first // empty' <<< "$releases")
+          if [[ -z "$draft" ]]; then
+            # No draft yet: create it from the commit this run was started on, with the notes from the repository.
+            version=$(jq -r '.version' package.json)
+            if [[ "v$version" != "$TAG" ]]; then
+              echo "::error::package.json on ${GITHUB_SHA::7} is $version, not ${TAG#v}. Push the release commit first."
+              exit 1
+            fi
+            notes="docs/release-notes/$TAG.md"
+            if [[ ! -s "$notes" ]]; then
+              echo "::error::Add the release notes in $notes, or create a draft for $TAG by hand."
+              exit 1
+            fi
+            draft=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+              -f name="CONTROLLO. ${TAG#v}" -F body=@"$notes" -F draft=true --jq '{id, draft, target_commitish}')
+            echo "Created the draft for $TAG on $GITHUB_SHA."
+          fi
           source=$(jq -r '.target_commitish' <<< "$draft")
           release_id=$(jq -r '.id' <<< "$draft")
           if [[ ! "$source" =~ ^[0-9a-f]{40}$ || ! "$release_id" =~ ^[0-9]+$ ]]; then
-            echo "::error::Create a draft for $TAG pinned to the full release commit SHA."
+            echo "::error::The draft for $TAG must be pinned to the full release commit SHA."
             exit 1
           fi
           echo "source=$source" >> "$GITHUB_OUTPUT"

@@ -1,7 +1,7 @@
 # Publishing a Windows release
 
-Use the **Publish Windows release** workflow in GitHub Actions. It builds on a Windows runner and publishes the installer
-using the repository's built-in GitHub Actions token.
+Use the **Publish Windows release** workflow in GitHub Actions. It creates the draft release when needed, builds on a
+Windows runner and publishes the installer using the repository's built-in GitHub Actions token.
 
 ## One-time setup
 
@@ -12,18 +12,28 @@ the `CONTROLLO_MS_TENANT` variable. See [OAuth setup](OAUTH-SETUP.md) for the co
 
 ## Each release
 
-1. Update the version in `package.json` and `package-lock.json`, update the README, and push the release commit.
-2. Create a GitHub **draft release** against the full commit SHA. When a matching draft already exists, use that draft.
-   For example, from the release commit:
+1. Update the version in `package.json` and `package-lock.json`, update the README, and add the release notes in
+   `docs/release-notes/v<version>.md`, for example `docs/release-notes/v1.6.0.md`. Push the release commit to the
+   default branch.
+2. In **Actions → Publish Windows release**, choose **Run workflow** from the default branch and enter the tag, such as
+   `v1.6.0`. You can also start it from the command line:
 
    ```bash
-   gh release create v1.4.1 --draft --target "$(git rev-parse HEAD)" --title "CONTROLLO. 1.4.1" --notes-file release-notes.md
+   gh workflow run windows-release.yml --ref main -f tag=v1.6.0
    ```
 
-3. In **Actions → Publish Windows release**, choose **Run workflow** from the default branch and enter the tag, such as
-   `v1.4.1`. The workflow checks the version, builds the installer, verifies its SHA-256 against GitHub's uploaded asset,
-   and publishes the draft. The release page should list `CONTROLLO-Setup-<version>.exe`.
-4. Confirm the installer works on Windows. The source checks and archive verification in Actions cover the packaged
+   When no draft exists for the tag, the workflow creates one titled `CONTROLLO. <version>` from the notes file,
+   pinned to the commit the run started on. It stops if `package.json` has a different version, if the notes file is
+   missing, or if the tag is already published. When a draft already exists, the workflow uses it as it is, so you can
+   still create one by hand against the full commit SHA:
+
+   ```bash
+   gh release create v1.6.0 --draft --target "$(git rev-parse HEAD)" --title "CONTROLLO. 1.6.0" --notes-file docs/release-notes/v1.6.0.md
+   ```
+
+   The workflow checks the version, builds the installer, verifies its SHA-256 against GitHub's uploaded asset, and
+   publishes the draft. The release page should list `CONTROLLO-Setup-<version>.exe`.
+3. Confirm the installer works on Windows. The source checks and archive verification in Actions cover the packaged
    files. Installation and the in-app prompt still need a Windows smoke test.
 
 If the publish job fails after the build, download **windows-installer** from the Actions run. You can upload the
