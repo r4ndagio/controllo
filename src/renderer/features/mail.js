@@ -490,6 +490,7 @@
     const api = {
       onEvent,
       openMessage: (folder, uid) => openFromOutside(folder, uid),
+      flushDraft: () => S.compose?.flushDraft(),
     };
     instances.set(id, api);
 
@@ -1660,6 +1661,11 @@
         });
       }
 
+      function flushDraft() {
+        clearTimeout(localTimer);
+        if (dirty && !sending) saveLocal();
+      }
+
       function showErr(msg, detail) {
         err.hidden = false;
         fill(err, h('div', { class: 'mail-err-title' }, h('span', { html: MI.alert }), h('span', {}, msg)),
@@ -1752,7 +1758,7 @@
           else if (!subject.value) subject.focus();
           else if (plain) { area.focus(); area.setSelectionRange(0, 0); } else { editor.focus(); const r = document.createRange(); r.setStart(editor, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
         }, 30),
-        destroy: () => { clearTimeout(localTimer); if (dirty && !sending) saveLocal(); },
+        flushDraft, destroy: flushDraft,
         close,
       };
     }
@@ -1822,6 +1828,8 @@
       setMuted() {},
     };
   }
+
+  CTRL.on('update:prepare', () => { for (const instance of instances.values()) instance.flushDraft(); });
 
   CTRL.registerServiceType({ type: 'mail', create: (el, ctx) => createClient(el, ctx) });
   // eventi dal processo principale (stato connessione, cartelle, nuovi messaggi…)

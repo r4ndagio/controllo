@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = new Set(['menu', 'activate-service', 'lock', 'window-focus', 'sync-remote', 'detached-msg', 'detached-closed']);
+const EVENTS = new Set(['menu', 'activate-service', 'lock', 'window-focus', 'sync-remote', 'detached-msg', 'detached-closed', 'updates:status', 'updates:prepare']);
 const isFeat = (ch) => typeof ch === 'string' && /^feat:[a-z0-9-]+:[a-z0-9:-]+$/i.test(ch);
 
 contextBridge.exposeInMainWorld('controllo', {
@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('controllo', {
   },
   updateStatus: () => ipcRenderer.invoke('updates:status'),
   checkUpdates: () => ipcRenderer.invoke('updates:check'),
+  installUpdate: (version) => ipcRenderer.invoke('updates:install', version),
+  updatePrepared: () => ipcRenderer.send('updates:prepared'),
   exportConfig: () => ipcRenderer.invoke('config:export'),
   importConfig: () => ipcRenderer.invoke('config:import'),
   sync: {

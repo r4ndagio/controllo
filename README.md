@@ -69,7 +69,7 @@ account to create, no subscription and no telemetry.
 - **Isolated sessions**: cookies and storage are separate for every service you add, and persist across restarts.
 - **Per-service settings**: name, address, icon and color, zoom, mute audio, forced dark theme, custom CSS, proxy.
 - **Hibernation**: load a service only when you open it, or hibernate it from the right-click menu to free memory. Services set to "load only when opened" hibernate on their own after 30 minutes in the background.
-- **Sidebar**: drag services to reorder them and middle-click to reload. Use **Settings → Sidebar** to choose which built-in feature buttons to show.
+- **Sidebar**: drag services to reorder them and middle-click to reload. Use **Settings → Sidebar** to choose which built-in buttons to show, including Settings and the update indicator. Use `Ctrl+,` or right-click the sidebar to restore hidden buttons.
 
 ### Notifications
 
@@ -182,11 +182,12 @@ start with Windows and Do Not Disturb.
 3. Windows SmartScreen may warn you because the installer isn't code-signed yet: click **More info → Run anyway**.
 
 **Updating:** install the new version over the old one. Your services, sign-ins and settings are kept.
-Starting with version 1.4.1, the installed app checks GitHub at startup and every four hours for a newer stable release
-with a Windows installer. When the main window is in focus, the update prompt lets you open the official release page
-or postpone the reminder until the next launch. On Windows, **Settings → About → Check for updates** shows the last
-check and the download link when available. If you have version 1.4.0 or earlier, install the latest release manually
-to enable update notifications.
+Starting with version 1.4.1, the installed app checks GitHub at startup and every four hours for a newer stable release.
+On Windows, **Settings → About → Check for updates** shows the last check. When a verified installer is available,
+choose **Update now** from the prompt or use the download icon in the sidebar. CONTROLLO downloads the installer,
+checks its SHA-256 against GitHub's release metadata, and restarts after installation. You can also open the official
+release page for a manual update. If you have version 1.4.0 or earlier, install the latest release manually to enable
+update notifications.
 
 **Uninstalling:** *Settings › Apps › Installed apps › CONTROLLO › Uninstall*. Your data stays in `%APPDATA%\CONTROLLO`
 unless you delete that folder.
@@ -257,7 +258,6 @@ change it in *Settings › General › Interface language*.
 
 - [ ] macOS version
 - [ ] Signed installer (no more SmartScreen warning)
-- [ ] Automatic download and installation of updates
 - [ ] Notification rules: VIP contacts and keywords that break through Do Not Disturb
 - [ ] Snooze a service for an hour or until tomorrow
 - [ ] Scheduled focus hours
