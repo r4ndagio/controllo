@@ -264,6 +264,8 @@ If `npm install` doesn't download the Electron binary, run `node node_modules\el
 | `npm run brand-icons` | Regenerate the vector service icons |
 | `npm run icon` | Regenerate the app icon |
 
+Maintainers can build and publish installers with the [Windows release workflow](docs/RELEASING.md).
+
 Run with a separate test profile, without touching your own data:
 
 ```powershell
