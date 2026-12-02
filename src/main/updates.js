@@ -24,11 +24,12 @@ function availableUpdate(installedVersion, release) {
 }
 
 function startUpdateChecks({ app, net, dialog, shell, getWindow, translate }) {
-  if (!app.isPackaged || process.platform !== 'win32') return;
+  const supported = process.platform === 'win32';
 
   const shown = new Set();
   let update;
-  let checking = false;
+  let pending;
+  let status = { checkedAt: null, result: supported ? 'idle' : 'unsupported', update: null };
   let showing = false;
 
   async function showUpdate() {
@@ -58,9 +59,7 @@ function startUpdateChecks({ app, net, dialog, shell, getWindow, translate }) {
     }
   }
 
-  async function check() {
-    if (checking || app.isQuitting) return;
-    checking = true;
+  async function fetchStatus() {
     try {
       const response = await net.fetch(LATEST_RELEASE, {
         headers: { Accept: 'application/vnd.github+json' },
@@ -68,19 +67,32 @@ function startUpdateChecks({ app, net, dialog, shell, getWindow, translate }) {
         redirect: 'error',
         signal: AbortSignal.timeout(10000),
       });
-      if (response.ok) update = availableUpdate(app.getVersion(), await response.json());
-      else if (response.status === 404) update = null;
+      if (!response.ok && response.status !== 404) throw new Error('Release check failed');
+      update = response.ok ? availableUpdate(app.getVersion(), await response.json()) : null;
+      status = { checkedAt: Date.now(), result: update ? 'available' : 'current', update };
     } catch {
-      // Offline o API non disponibile. Il prossimo controllo riproverà in background.
-    } finally {
-      checking = false;
+      status = { checkedAt: Date.now(), result: 'error', update: status.update };
     }
-    void showUpdate();
+    return status;
   }
 
-  app.on('browser-window-focus', () => { void showUpdate(); });
-  setInterval(check, CHECK_INTERVAL).unref();
-  void check();
+  function check() {
+    if (!supported || app.isQuitting) return Promise.resolve(status);
+    if (!pending) pending = fetchStatus().finally(() => { pending = null; });
+    return pending;
+  }
+
+  async function checkInBackground() {
+    if ((await check()).result === 'available') void showUpdate();
+  }
+
+  if (supported && app.isPackaged) {
+    app.on('browser-window-focus', () => { if (status.result === 'available') void showUpdate(); });
+    setInterval(checkInBackground, CHECK_INTERVAL).unref();
+    void checkInBackground();
+  }
+
+  return { check, status: () => status };
 }
 
 module.exports = { availableUpdate, startUpdateChecks };

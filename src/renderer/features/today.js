@@ -12,6 +12,8 @@
   const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const I = {
     dashboard: P('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
+    clock: P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    clipboard: P('<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 11h6M9 15h6"/>'),
     calendar: P('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
     video: P('<path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>'),
     eye: P('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
@@ -26,6 +28,16 @@
 
   // ------------------------------------------------------------------ traduzioni
   CTRL.i18n.extend({
+    'Priorità di oggi': 'Today’s priorities', 'Scegli una priorità': 'Choose a priority',
+    'Fissa tra le priorità': 'Pin as a priority', 'Rimuovi dalla priorità': 'Unpin priority',
+    'Completa attività': 'Complete task', 'Riapri attività': 'Reopen task', 'Priorità completate': 'Completed priorities',
+    'Aggiungi un’attività per fissarla tra le priorità di oggi.': 'Add a task to pin it as a priority for today.',
+    'Apri attività': 'Open tasks', 'Collegamenti di lavoro': 'Work links',
+    'Aggiungi collegamento': 'Add link', 'Modifica collegamento': 'Edit link', 'Indirizzo web': 'Web address',
+    'Inserisci un indirizzo HTTP o HTTPS valido.': 'Enter a valid HTTP or HTTPS address.',
+    'Tieni a portata di mano ticket, documenti condivisi e portali di lavoro.': 'Keep tickets, shared documents and work portals within reach.',
+    'Azioni rapide': 'Quick actions', 'Avvia Focus': 'Start Focus', 'Cerca in CONTROLLO': 'Search CONTROLLO',
+    'Impegni rimanenti': 'Remaining events', 'Messaggi da leggere': 'Unread messages', 'Attività aperte': 'Open tasks',
     Oggi: 'Today', 'Apri Oggi': 'Open Today', Buongiorno: 'Good morning', 'Buon pomeriggio': 'Good afternoon', Buonasera: 'Good evening',
     'oggi è': 'today is', Personalizza: 'Customize', Fine: 'Done',
     'Prossimi impegni': 'Upcoming', 'Da leggere': 'Unread', Attività: 'Tasks', 'Ultime notifiche': 'Latest notifications',
@@ -379,6 +391,119 @@
     })));
   }
 
+  function priorityDate() {
+    const date = startOfDay();
+    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  }
+  function priorityIds() {
+    const priorities = ST().priorities;
+    return priorities?.day === priorityDate() && Array.isArray(priorities.ids) ? priorities.ids : [];
+  }
+  function savePriorities(ids) {
+    setST({ priorities: { day: priorityDate(), ids } });
+    scheduleRefresh();
+  }
+
+  function renderPriorities(body) {
+    const tasks = app.todos();
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const pinned = priorityIds().map((id) => byId.get(id)).filter(Boolean);
+    const ids = pinned.map((task) => task.id);
+    const candidates = tasks.filter((task) => !task.done && !ids.includes(task.id));
+    const completed = pinned.filter((task) => task.done).length;
+    const select = h('select', { 'aria-label': 'Scegli una priorità' },
+      h('option', { value: '' }, 'Scegli una priorità'),
+      candidates.map((task) => h('option', { value: task.id, 'data-no-i18n': '' }, task.text)));
+    const add = h('button', { class: 'icon-btn', title: 'Fissa tra le priorità', 'aria-label': 'Fissa tra le priorità', html: ICON.plus, disabled: true, onclick: () => {
+      if (select.value && candidates.some((task) => task.id === select.value)) savePriorities([...ids, select.value]);
+    } });
+    select.addEventListener('change', () => { add.disabled = !select.value; });
+    const list = pinned.map((task) => h('div', { class: `today-task priority-row${task.done ? ' done' : ''}` },
+      h('button', { class: 'today-check', title: task.done ? 'Riapri attività' : 'Completa attività',
+        'aria-label': task.done ? 'Riapri attività' : 'Completa attività', 'aria-pressed': String(!!task.done), html: I.check,
+        onclick: () => app.updateTodos((all) => all.map((item) => item.id === task.id ? { ...item, done: !item.done, doneAt: item.done ? null : Date.now() } : item)) }),
+      h('span', { class: 'today-task-text', 'data-no-i18n': '', title: task.text }, task.text),
+      h('button', { class: 'icon-btn', title: 'Rimuovi dalla priorità', 'aria-label': 'Rimuovi dalla priorità', html: ICON.x,
+        onclick: () => savePriorities(ids.filter((id) => id !== task.id)) })));
+    body.replaceChildren(
+      pinned.length ? h('div', { class: 'today-priority-progress' },
+        h('progress', { max: pinned.length, value: completed, 'aria-label': 'Priorità completate' }),
+        h('span', { class: 'today-hint' }, `${completed} / ${pinned.length}`)) : null,
+      h('div', { class: 'today-tasks' }, list),
+      pinned.length < 3 && candidates.length ? h('div', { class: 'today-priority-picker' }, select, add) : null,
+      !pinned.length && !candidates.length ? h('div', { class: 'today-none' }, 'Aggiungi un’attività per fissarla tra le priorità di oggi.') : null,
+      !pinned.length && !candidates.length ? h('button', { class: 'today-link', onclick: () => app.openTodos() }, 'Apri attività') : null);
+  }
+
+  const workLinks = () => Array.isArray(ST().workLinks) ? ST().workLinks : [];
+  function workUrl(raw) {
+    try {
+      const url = new URL(raw);
+      return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url : null;
+    } catch { return null; }
+  }
+
+  function editWorkLink(item) {
+    const name = h('input', { type: 'text', value: item?.name || '', maxlength: '80', autofocus: true });
+    const url = h('input', { type: 'url', value: item?.url || '', placeholder: 'https://', maxlength: '2048' });
+    const error = h('p', { class: 'today-err', role: 'alert', hidden: true });
+    let close;
+    const form = h('form', { class: 'today-link-form', onsubmit: (event) => {
+      event.preventDefault();
+      const parsed = workUrl(url.value.trim());
+      if (!parsed) {
+        error.textContent = CTRL.tr('Inserisci un indirizzo HTTP o HTTPS valido.');
+        error.hidden = false;
+        url.focus();
+        return;
+      }
+      const link = { id: item?.id || CTRL.uid(), name: name.value.trim() || parsed.hostname, url: parsed.href };
+      if (app.isLocked()) return;
+      const links = workLinks();
+      setST({ workLinks: item ? links.map((entry) => entry.id === item.id ? link : entry) : [...links, link] });
+      scheduleRefresh();
+      close();
+    } },
+    h('label', {}, 'Nome', name), h('label', {}, 'Indirizzo web', url), error,
+    h('div', { class: 'row today-link-form-actions' },
+      item ? h('button', { class: 'btn', type: 'button', onclick: () => {
+        setST({ workLinks: workLinks().filter((entry) => entry.id !== item.id) });
+        scheduleRefresh();
+        close();
+      } }, 'Rimuovi') : null,
+      h('button', { class: 'btn primary', type: 'submit' }, 'Salva')));
+    close = openModal({ title: item ? 'Modifica collegamento' : 'Aggiungi collegamento', body: form, size: 'sm' });
+  }
+
+  function renderWorkLinks(body) {
+    const links = workLinks().flatMap((item) => {
+      const url = workUrl(item?.url);
+      return url ? [{ item, url }] : [];
+    });
+    body.replaceChildren(links.length
+      ? h('div', { class: 'today-work-links' }, links.map(({ item, url }) => h('div', { class: 'today-work-link' },
+        h('button', { class: 'today-row', onclick: () => openLink(url.href) },
+          h('span', { class: 'today-row-main', 'data-no-i18n': '' },
+            h('span', { class: 'today-row-title' }, item.name || url.hostname),
+            h('span', { class: 'today-row-sub' }, url.hostname))),
+        h('button', { class: 'icon-btn', title: 'Modifica collegamento', 'aria-label': 'Modifica collegamento', html: ICON.edit,
+          onclick: () => editWorkLink(item) }))))
+      : h('div', { class: 'today-none' }, 'Tieni a portata di mano ticket, documenti condivisi e portali di lavoro.'));
+  }
+
+  const quickActions = [
+    ['focus-start', 'Avvia Focus', I.clock],
+    ['notes-new', 'Nuova nota', ICON.plus],
+    ['unified-mail', 'Posta unificata', ICON.inbox],
+    ['clipboard-open', 'Cronologia appunti', I.clipboard],
+  ];
+  function renderQuickActions(body) {
+    body.replaceChildren(h('div', { class: 'today-quick-actions' },
+      quickActions.filter(([id]) => app.hasCommand(id)).map(([id, label, icon]) =>
+        h('button', { class: 'btn', onclick: () => app.runCommand(id) }, h('span', { html: icon }), label)),
+      h('button', { class: 'btn', onclick: () => app.openPalette() }, h('span', { html: ICON.search }), 'Cerca in CONTROLLO')));
+  }
+
   const minute = () => Math.floor(Date.now() / 60000);
   const BUILTIN = [
     {
@@ -388,6 +513,19 @@
         CAL.calendars.length ? h('button', { class: `icon-btn${refreshingCal ? ' today-spin' : ''}`, title: 'Aggiorna calendari', html: ICON.refresh, onclick: () => refreshCalendars() }) : null,
         h('button', { class: 'icon-btn', title: 'Impostazioni del calendario', html: ICON.gear, onclick: () => app.openSettings('calendar') }),
       ],
+    },
+    {
+      id: 'priorities', title: 'Priorità di oggi', size: 'm', icon: I.check, render: renderPriorities,
+      sig: () => JSON.stringify([priorityDate(), priorityIds(), app.todos()]),
+    },
+    {
+      id: 'work-links', title: 'Collegamenti di lavoro', size: 'm', icon: I.link, render: renderWorkLinks,
+      sig: () => JSON.stringify(workLinks()),
+      tools: () => [h('button', { class: 'icon-btn', title: 'Aggiungi collegamento', 'aria-label': 'Aggiungi collegamento', html: ICON.plus, onclick: () => editWorkLink() })],
+    },
+    {
+      id: 'quick-actions', title: 'Azioni rapide', size: 'm', icon: ICON.bolt, render: renderQuickActions,
+      sig: () => quickActions.map(([id]) => app.hasCommand(id)).join('|'),
     },
     {
       id: 'unread', title: 'Da leggere', size: 'm', icon: I.msg, render: renderUnread,
@@ -449,7 +587,7 @@
     const body = h('div', { class: 'today-card-body' });
     const tools = h('div', { class: 'today-card-tools' });
     const etools = h('div', { class: 'today-card-tools' });
-    const card = h('section', { class: `today-card size-${def.size}${hidden ? ' is-hidden' : ''}${V.edit ? ' editing' : ''}`, 'data-id': def.id },
+    const card = h('section', { class: `today-card size-${def.size}${hidden ? ' is-hidden' : ''}${V.edit ? ' editing' : ''}`, 'data-id': def.id, tabindex: '-1' },
       h('header', { class: 'today-card-head' },
         V.edit ? h('span', { class: 'today-grip', html: I.grip }) : null,
         def.icon ? h('span', { class: 'today-card-icon', html: def.icon }) : null,
@@ -541,30 +679,46 @@
     V.pending = setTimeout(() => { const f = V.force; V.force = false; refreshCards(f); }, 120);
   }
 
+  function focusCard(id) {
+    const card = V.mounted.get(id)?.card;
+    if (!card || card.classList.contains('is-hidden')) {
+      if (!V.edit) setEdit(true);
+      V.mounted.get(id)?.card.scrollIntoView({ block: 'nearest' });
+      V.mounted.get(id)?.card.querySelector('.today-card-tools button:last-child')?.focus({ preventScroll: true });
+      return;
+    }
+    card.scrollIntoView({ block: 'nearest' });
+    card.focus({ preventScroll: true });
+  }
+
   function renderHead() {
     if (!V.head) return;
     const now = new Date();
     const hr = now.getHours();
     const greet = hr >= 5 && hr < 13 ? 'Buongiorno' : hr >= 13 && hr < 18 ? 'Buon pomeriggio' : 'Buonasera';
     const date = now.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' });
-    const parts = [];
-    if (CAL.calendars.length) {
-      const d1 = addDays(startOfDay(), 1);
-      const n = CAL.events.filter((e) => e.end > Date.now() && e.start < +d1 && !e.allDay).length;
-      parts.push(n === 0 ? 'Nessun impegno oggi' : n === 1 ? '1 impegno oggi' : `${n} impegni oggi`);
-    }
-    const unread = app.services().filter((s) => s.enabled !== false && s.countInTotal !== false)
-      .reduce((sum, s) => sum + ((app.unread(s.id) || {}).direct || 0), 0);
-    if (unread) parts.push(unread === 1 ? '1 messaggio da leggere' : `${unread} messaggi da leggere`);
+    const d = startOfDay();
+    const nextDay = addDays(d, 1);
+    const events = CAL.events.filter((e) => overlaps(e, d, nextDay) && e.end > +now).length;
+    const unread = unreadRows().reduce((sum, item) => sum + (item.u.direct || 0), 0);
     const todo = app.todos().filter((t) => !t.done).length;
-    if (todo) parts.push(todo === 1 ? '1 attività da fare' : `${todo} attività da fare`);
-    const sig = `${greet}|${date}|${parts.join('|')}|${V.edit}|${CTRL.lang}`;
+    const sig = `${greet}|${date}|${events}|${CAL.calendars.length}|${unread}|${todo}|${V.edit}|${CTRL.lang}`;
     if (V.head.dataset.sig === sig) return;
     V.head.dataset.sig = sig;
+    const metric = (icon, value, label, action) => h('button', { class: 'today-metric', onclick: action },
+      h('span', { class: 'today-metric-icon', html: icon }),
+      h('span', {}, h('strong', {}, value), h('small', {}, label)));
     V.head.replaceChildren(
       h('div', { class: 'today-hello' },
-        h('h1', {}, h('span', {}, greet), ', ', h('span', {}, 'oggi è'), ' ', h('span', { class: 'today-date', 'data-no-i18n': '' }, date)),
-        parts.length ? h('p', { class: 'today-sub' }, parts.flatMap((p, i) => [i ? h('span', { class: 'today-sep' }, '·') : null, h('span', {}, p)])) : null),
+        h('p', { class: 'today-date', 'data-no-i18n': '' }, date),
+        h('h1', {}, greet),
+        h('div', { class: 'today-metrics' },
+          metric(I.calendar, CAL.calendars.length ? events : '–', 'Impegni rimanenti', () => {
+            if (!CAL.calendars.length) app.openSettings('calendar');
+            else focusCard('agenda');
+          }),
+          metric(I.msg, unread, 'Messaggi da leggere', () => focusCard('unread')),
+          metric(ICON.todo, todo, 'Attività aperte', () => app.openTodos()))),
       h('div', { class: 'today-actions' },
         V.edit
           ? h('button', { class: 'btn primary', onclick: () => setEdit(false) }, h('span', { html: I.check }), 'Fine')

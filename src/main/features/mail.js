@@ -459,6 +459,35 @@ exports.register = (ctx) => {
     return { ok: true, files };
   });
 
+  handle('unified-inbox', async (refresh) => {
+    if (ctx.isLocked()) return { ok: false };
+    const services = ctx.store.get('services') || [];
+    const sources = services.filter((svc) => svc?.enabled && U.isId(svc.id) && stored(svc.id))
+      .map((svc) => ({ svc, acc: startAccount(svc.id) }));
+    const failed = new Set();
+    if (refresh === true) {
+      await Promise.all(sources.map(async ({ svc, acc }) => {
+        if (!acc.client) return;
+        try { await acc.refreshFolder(acc.special.inbox || 'INBOX'); } catch { failed.add(svc.id); }
+      }));
+    }
+    if (ctx.isLocked()) return { ok: false };
+    const configured = data().accounts;
+    const items = [];
+    const summary = [];
+    const activeIds = new Set((ctx.store.get('services') || []).filter((svc) => svc?.enabled).map((svc) => svc.id));
+    for (const { svc, acc } of sources) {
+      if (!activeIds.has(svc.id) || !configured[svc.id] || acc !== accounts.get(svc.id)) continue;
+      const folder = acc.special.inbox || 'INBOX';
+      summary.push({ id: svc.id, name: svc.name, email: acc.cfg.email, online: acc.state === 'online' && !failed.has(svc.id) });
+      for (const { uid, subject, from, date, seen } of acc.listCached(folder).items) {
+        items.push({ id: svc.id, folder, uid, subject, from, date, seen });
+      }
+    }
+    items.sort((a, b) => b.date - a.date);
+    return { ok: true, accounts: summary, items };
+  });
+
   handle('contacts', (id, q) => {
     needId(id);
     return cacheFor(id).findContacts(U.str(q, 100), 8);

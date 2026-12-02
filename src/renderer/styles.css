@@ -657,3 +657,13 @@ kbd { background: var(--surface); border: 1px solid var(--border); border-bottom
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+
+.update-controls { display: grid; gap: 8px; margin: 16px 0; text-align: left; }
+.update-controls .row { flex-wrap: wrap; }
+.update-controls [hidden] { display: none; }
+.tour-overlay { position: fixed; inset: 0; z-index: 450; overflow: hidden; }
+.tour-spot { position: absolute; border-radius: 12px; outline: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(15, 17, 30, .69); }
+.tour-card { position: absolute; width: min(390px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tour-card h2 { margin: 5px 0 8px; }
+.tour-card p { color: var(--muted); line-height: 1.5; margin: 0 0 16px; }
+.tour-actions { justify-content: flex-end; flex-wrap: wrap; }

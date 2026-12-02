@@ -1021,7 +1021,9 @@ app.whenReady().then(() => {
   loadFeatures();
   createWindow();
   applySettings();
-  startUpdateChecks({ app, net, dialog, shell, getWindow: () => win, translate: T });
+  const updates = startUpdateChecks({ app, net, dialog, shell, getWindow: () => win, translate: T });
+  ipcMain.handle('updates:status', () => updates.status());
+  ipcMain.handle('updates:check', () => updates.check());
 
   setInterval(() => sync.poll(), 60 * 1000);
   let lastFocusPoll = 0;
