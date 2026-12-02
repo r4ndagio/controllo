@@ -195,6 +195,26 @@ button.mail-attch-open:hover .mail-attch-name { text-decoration: underline; }
 .mail-setup-note.outlook { background: rgba(245, 158, 11, .08); border-color: rgba(245, 158, 11, .4); }
 .mail-setup-note .warn { display: flex; gap: 8px; font-weight: 600; }
 .mail-setup-note .warn svg { width: 17px; height: 17px; flex: none; color: #d97706; margin-top: 1px; }
+.mail-setup-note .mail-oauth-tip { display: flex; gap: 8px; font-weight: 600; color: var(--text); }
+.mail-setup-note .mail-oauth-tip svg { width: 16px; height: 16px; flex: none; color: var(--ok, #22c55e); margin-top: 2px; }
+.mail-setup-note .btn svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 6px; }
+/* accesso con Google / Microsoft */
+.mail-oauth { display: grid; gap: 10px; }
+.mail-oauth-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.mail-oauth-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; font-weight: 600; background: var(--surface); }
+.mail-oauth-btn:hover { border-color: var(--accent); }
+.mail-oauth-logo { display: inline-flex; width: 18px; height: 18px; flex: none; }
+.mail-oauth-logo svg { width: 100%; height: 100%; }
+.mail-oauth-logo.sm { width: 14px; height: 14px; }
+.mail-oauth-known { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.mail-oauth-known .chip { display: inline-flex; align-items: center; gap: 6px; }
+.mail-oauth-known-label { color: var(--muted); }
+.mail-oauth-busy { display: none; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.mail-oauth.busy .mail-oauth-busy { display: flex; }
+.mail-oauth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mail-oauth-or::before, .mail-oauth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.mail-oauth-hint { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--muted); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; }
+.mail-oauth-hint .btn { flex: none; padding: 6px 12px; font-size: 12.5px; }
 .mail-adv { border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; }
 .mail-adv[open] { padding-bottom: 14px; }
 .mail-adv summary { cursor: pointer; padding: 11px 0; font-weight: 600; font-size: 13px; color: var(--muted); }

@@ -216,3 +216,33 @@
 .today-net { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
 .today-net.on .today-dot { background: #22c55e; }
 .today-net.off .today-dot { background: var(--danger); }
+
+/* Collega un calendario: da un account collegato (Google / Microsoft) */
+.today-add { display: grid; gap: 14px; }
+.today-addmode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+.today-addmode[hidden] { display: none; }
+.today-addmode-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.today-addmode-btn svg { width: 16px; height: 16px; }
+.today-addmode-btn.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.today-addpane { display: grid; gap: 12px; }
+.today-addfoot { display: flex; gap: 8px; justify-content: flex-end; }
+.today-plogo { display: inline-flex; width: 16px; height: 16px; flex: none; }
+.today-plogo svg { width: 100%; height: 100%; }
+.today-acc-list { display: flex; flex-direction: column; gap: 6px; }
+.today-acc { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.today-acc:hover { border-color: var(--accent); }
+.today-acc.on { border-color: var(--accent); background: rgba(109, 93, 252, .1); }
+.today-acc.bad .today-acc-mail { color: var(--muted); }
+.today-acc-mail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-acc-connects { gap: 8px; flex-wrap: wrap; }
+.today-acc-connects:empty { display: none; }
+.today-acc-connect { display: inline-flex; align-items: center; gap: 8px; }
+.today-acc-cals { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 4px; }
+.today-acc-cals .today-acc-cal { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 400; }
+.today-acc-cal:hover { background: var(--surface-2); }
+.today-acc-cal input { accent-color: var(--accent); margin: 0; }
+.today-acc-cal.linked { cursor: default; color: var(--muted); }
+.today-acc-cal-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-acc-cals > .today-hint, .today-acc-cals > .today-err, .today-acc-cals > .btn { margin: 6px; }
+.today-acc-loading { display: flex; align-items: center; gap: 8px; padding: 10px; color: var(--muted); font-size: 12.5px; }
+.today-spin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: today-spin 1s linear infinite; }

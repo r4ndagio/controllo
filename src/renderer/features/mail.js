@@ -44,6 +44,11 @@
     file: P('<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6"/>'),
   };
 
+  const OAUTH_LOGO = {
+    google: '<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18A11 11 0 0 0 1 12c0 1.78.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.9 10.9 0 0 0 12 1 11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"/></svg>',
+    microsoft: '<svg viewBox="0 0 24 24"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg>',
+  };
+
   // ---------------------------------------------------------------- utilità
   const SPECIAL = {
     '\\Inbox': ['Posta in arrivo', MI.inbox], '\\Drafts': ['Bozze', MI.draft], '\\Sent': ['Inviata', MI.send],
@@ -272,9 +277,42 @@
     }
 
     // ---------------------------------------------------------- configurazione
+    // ---------------------------------------------------------- accesso con account collegato (OAuth)
+    const accountsApi = () => window.CTRLAccounts || null;
+    const oauthProviderOf = (info) => (info?.provider === 'gmail' ? 'google' : 'microsoft');
+
+    /** collega (o riusa) un account Google/Microsoft e configura la casella con XOAUTH2 */
+    async function oauthSetup(provider, { accountId, name, loginHint, onBusy } = {}) {
+      let accId = accountId;
+      if (!accId) {
+        const api = accountsApi();
+        if (!api) return { ok: false, error: 'Verifica non riuscita.' };
+        const r = await api.connect({ provider, uses: ['mail'], loginHint });
+        if (!r || !r.ok) return null;
+        accId = r.account.id;
+      }
+      if (onBusy) onBusy(true);
+      let res;
+      try { res = await inv('setup-oauth', id, { accountId: accId, name: name || '' }); } catch (err) { res = { ok: false, error: String(err.message || err) }; }
+      if (onBusy) onBusy(false);
+      return res;
+    }
+
+    async function signInAgain() {
+      const res = await oauthSetup(oauthProviderOf(S.info), { name: S.info?.name, loginHint: S.info?.email });
+      if (!res || S.destroyed) return;
+      if (!res.ok) { toast(res.error || tr('Verifica non riuscita.'), { error: true, duration: 6000 }); return; }
+      toast('Account collegato');
+      S.info = null;
+      boot();
+    }
+
     async function renderSetup(existing) {
       const list = await providers();
+      const acst = accountsApi() ? await accountsApi().state().catch(() => null) : null;
       if (S.destroyed) return;
+      const clients = acst?.clients || {};
+      const mailAccounts = (acst?.accounts || []).filter((a) => a.uses.includes('mail') && a.status === 'ok' && clients[a.provider]?.configured);
       const P = Object.fromEntries(list.map((p) => [p.id, p]));
       let prov = existing?.provider && P[existing.provider] ? existing.provider : 'gmail';
       let picked = !!existing;
@@ -324,14 +362,20 @@
         const link = (label) => h('button', { class: 'btn', type: 'button', onclick: () => CTRL.app.openExternal(p.appPasswordUrl) }, h('span', { html: ICON.external }), label);
         const parts = [];
         if (prov === 'gmail') {
+          if (clients.google?.configured) parts.push(h('p', { class: 'mail-oauth-tip' }, h('span', { html: MI.check }), h('span', {}, 'Più semplice: usa «Accedi con Google» qui sopra, senza password.')));
           parts.push(h('p', {}, 'Gmail non accetta la password normale nelle app di posta: serve una «password per le app» (16 lettere). Per crearla deve essere attiva la verifica in due passaggi del tuo account Google.'), link('Crea una password per le app Google'));
         } else if (prov === 'icloud') {
           parts.push(h('p', {}, 'iCloud richiede una «password specifica per le app». Accedi al tuo account Apple, apri «Accesso e sicurezza» e scegli «Password specifiche per le app».'), link('Apri l\'account Apple'));
         } else if (prov === 'yahoo') {
           parts.push(h('p', {}, 'Yahoo richiede una «password per le app»: apri la sicurezza dell\'account Yahoo e scegli «Genera password per le app».'), link('Apri la sicurezza di Yahoo'));
         } else if (prov === 'outlook') {
-          parts.push(h('p', { class: 'warn' }, h('span', { html: MI.alert }), h('span', {}, 'Microsoft non permette più l\'accesso con password agli account personali Outlook.com, Hotmail e Live: è richiesto un accesso (OAuth) che questo client non supporta.')),
-            h('p', {}, 'Ti consigliamo di aggiungere invece il servizio «Outlook» dal catalogo (Aggiungi servizio → Email): funziona come il sito web. Se hai un account aziendale con IMAP abilitato puoi comunque provare qui.'));
+          if (clients.microsoft?.configured) {
+            parts.push(h('p', { class: 'warn' }, h('span', { html: MI.alert }), h('span', {}, 'Microsoft non permette più l\'accesso con password agli account personali Outlook.com, Hotmail e Live.')),
+              h('p', { class: 'mail-oauth-tip' }, h('span', { html: MI.check }), h('span', {}, 'Usa «Accedi con Microsoft» qui sopra: funziona con Outlook.com, Hotmail, Live e Microsoft 365, senza password.')));
+          } else {
+            parts.push(h('p', { class: 'warn' }, h('span', { html: MI.alert }), h('span', {}, 'Microsoft non permette più l\'accesso con password agli account personali Outlook.com, Hotmail e Live.')),
+              h('p', {}, 'Ti consigliamo di aggiungere invece il servizio «Outlook» dal catalogo (Aggiungi servizio → Email): funziona come il sito web. Se hai un account aziendale con IMAP abilitato puoi comunque provare qui.'));
+          }
         } else if (prov === 'custom') {
           parts.push(h('p', {}, 'Inserisci i dati del server forniti dal tuo provider (di solito nella sua guida «configurare un programma di posta»). Abbiamo provato a indovinarli dal tuo indirizzo.'));
         } else {
@@ -374,7 +418,7 @@
         if (!res || !res.ok) {
           const hints = [];
           if (res?.kind === 'auth' && P[prov]?.appPassword) hints.push('Ricorda: serve la password per le app, non la password normale dell\'account.');
-          if (res?.kind === 'auth' && prov === 'outlook') hints.push('Gli account personali Microsoft non accettano più la password: usa il servizio Outlook (web) dal catalogo.');
+          if (res?.kind === 'auth' && prov === 'outlook') hints.push(clients.microsoft?.configured ? 'Gli account personali Microsoft non accettano più la password: usa «Accedi con Microsoft».' : 'Gli account personali Microsoft non accettano più la password: usa il servizio Outlook (web) dal catalogo.');
           if (res?.kind === 'network' || res?.kind === 'tls') { hints.push('Controlla server, porta e sicurezza in Impostazioni avanzate.'); adv.open = true; }
           showErr(res?.error || 'Verifica non riuscita.', res?.detail, hints, res?.where);
           return;
@@ -408,6 +452,35 @@
         h('label', { class: 'mail-check' }, f.insecure, h('span', {}, 'Accetta certificati non validi (solo server aziendali che conosci)')),
       );
 
+      // "Accedi con Google / Microsoft" (account collegati dal browser, senza password)
+      const oauthBox = h('div', { class: 'mail-oauth' });
+      const oauthBusy = (v) => {
+        oauthBox.querySelectorAll('button').forEach((b) => { b.disabled = v; });
+        oauthBox.classList.toggle('busy', v);
+      };
+      async function startOauth(provider, accountId) {
+        errBox.hidden = true;
+        const res = await oauthSetup(provider, { accountId, name: f.name.value.trim(), onBusy: oauthBusy });
+        if (!res || S.destroyed) return;
+        if (!res.ok) { showErr(res.error || 'Verifica non riuscita.', res.detail, [], res.where); return; }
+        toast('Account collegato');
+        S.info = null;
+        boot();
+      }
+      if (!existing && accountsApi()) {
+        const can = ['google', 'microsoft'].filter((p) => clients[p]?.configured);
+        if (can.length) {
+          fill(oauthBox,
+            h('div', { class: 'mail-oauth-btns' }, can.map((p) => h('button', { class: 'btn mail-oauth-btn', type: 'button', onclick: () => startOauth(p) },
+              h('span', { class: 'mail-oauth-logo', html: OAUTH_LOGO[p] }), p === 'google' ? 'Accedi con Google' : 'Accedi con Microsoft'))),
+            mailAccounts.length ? h('div', { class: 'mail-oauth-known' }, h('span', { class: 'mail-oauth-known-label' }, 'Già collegati:'),
+              mailAccounts.map((a) => h('button', { class: 'chip', type: 'button', onclick: () => startOauth(a.provider, a.id) },
+                h('span', { class: 'mail-oauth-logo sm', html: OAUTH_LOGO[a.provider] }), h('span', { 'data-no-i18n': '' }, a.email)))) : null,
+            h('div', { class: 'mail-oauth-busy' }, h('span', { class: 'mail-spin' }), h('span', {}, 'Verifica della connessione…')),
+            h('div', { class: 'mail-oauth-or' }, h('span', {}, 'oppure con indirizzo e password')));
+        }
+      }
+
       renderProviders();
       if (!existing) applyPreset(true);
       renderNote();
@@ -416,6 +489,7 @@
           h('div', { class: 'mail-setup-head' }, h('div', { class: 'mail-setup-icon', html: MI.mail }),
             h('div', {}, h('h2', {}, existing ? 'Modifica account' : 'Collega la tua email'),
               h('p', {}, 'Leggi e scrivi la posta direttamente qui. Bastano indirizzo e password: la password resta cifrata su questo PC.'))),
+          oauthBox.childNodes.length ? oauthBox : null,
           h('div', { class: 'field' }, h('label', {}, 'Il tuo provider'), provBox),
           h('div', { class: 'field' }, h('label', {}, 'Indirizzo email'), f.email),
           h('div', { class: 'field' }, passLabel, h('div', { class: 'mail-pw' }, f.pass, showPw)),
@@ -512,6 +586,17 @@
     }
 
     function accountMenu(anchor) {
+      if (S.info?.auth === 'oauth2') {
+        popMenu(anchor, [
+          { label: 'Modifica nome', icon: ICON.edit, run: () => renameAccount() },
+          { label: 'Accedi di nuovo', icon: ICON.refresh, run: () => signInAgain() },
+          { label: 'Firma…', icon: MI.compose, run: () => editSignature() },
+          { label: 'Aggiorna cartelle', icon: ICON.refresh, run: () => inv('folders', id) },
+          '-',
+          { label: 'Rimuovi account', icon: ICON.trash, danger: true, run: () => removeAccount() },
+        ]);
+        return;
+      }
       popMenu(anchor, [
         { label: 'Modifica account', icon: ICON.edit, run: () => editAccount() },
         { label: 'Cambia password', icon: ICON.lock, run: () => changePassword() },
@@ -520,6 +605,13 @@
         '-',
         { label: 'Rimuovi account', icon: ICON.trash, danger: true, run: () => removeAccount() },
       ]);
+    }
+
+    async function renameAccount() {
+      const v = await promptDialog('Modifica nome', 'Il tuo nome', S.info?.name || '');
+      if (v == null) return;
+      const res = await inv('rename', id, v);
+      if (res?.ok && res.account) { S.info = { ...S.info, name: res.account.name }; renderSide(); toast('Account aggiornato'); }
     }
 
     async function editAccount() {
@@ -601,7 +693,9 @@
         fill(box, h('span', { html: MI.alert }),
           h('div', { class: 'grow' }, h('div', {}, c.error?.message || 'Email o password non accettate dal server.'),
             c.error?.detail ? h('div', { class: 'mail-conn-detail', 'data-no-i18n': '' }, c.error.detail) : null),
-          h('button', { class: 'btn', onclick: changePassword }, 'Cambia password'));
+          S.info?.auth === 'oauth2'
+            ? h('button', { class: 'btn', onclick: signInAgain }, 'Accedi di nuovo')
+            : h('button', { class: 'btn', onclick: changePassword }, 'Cambia password'));
         return;
       }
       box.className = 'mail-conn warn';
@@ -1575,8 +1669,20 @@
     'Apri l\'account Apple': 'Open Apple Account',
     'Yahoo richiede una «password per le app»: apri la sicurezza dell\'account Yahoo e scegli «Genera password per le app».': 'Yahoo requires an "app password": open your Yahoo account security and choose "Generate app password".',
     'Apri la sicurezza di Yahoo': 'Open Yahoo security',
-    'Microsoft non permette più l\'accesso con password agli account personali Outlook.com, Hotmail e Live: è richiesto un accesso (OAuth) che questo client non supporta.': 'Microsoft no longer allows password sign-in for personal Outlook.com, Hotmail and Live accounts: it requires a sign-in method (OAuth) this client does not support.',
+    'Microsoft non permette più l\'accesso con password agli account personali Outlook.com, Hotmail e Live.': 'Microsoft no longer allows password sign-in for personal Outlook.com, Hotmail and Live accounts.',
+    'Usa «Accedi con Microsoft» qui sopra: funziona con Outlook.com, Hotmail, Live e Microsoft 365, senza password.': 'Use "Sign in with Microsoft" above: it works with Outlook.com, Hotmail, Live and Microsoft 365, with no password.',
     'Ti consigliamo di aggiungere invece il servizio «Outlook» dal catalogo (Aggiungi servizio → Email): funziona come il sito web. Se hai un account aziendale con IMAP abilitato puoi comunque provare qui.': 'We suggest adding the "Outlook" service from the catalog instead (Add service → Email): it works like the website. If you have a work account with IMAP enabled you can still try here.',
+    'Più semplice: usa «Accedi con Google» qui sopra, senza password.': 'Easier: use "Sign in with Google" above, with no password.',
+    'Gli account personali Microsoft non accettano più la password: usa «Accedi con Microsoft».': 'Personal Microsoft accounts no longer accept passwords: use "Sign in with Microsoft".',
+    'Accedi con Google': 'Sign in with Google', 'Accedi con Microsoft': 'Sign in with Microsoft', 'Già collegati:': 'Already connected:',
+    'oppure con indirizzo e password': 'or with address and password',
+    'Modifica nome': 'Edit name', 'Accedi di nuovo': 'Sign in again',
+    'La funzione Account e accessi non è disponibile.': 'The Accounts and sign-in feature is not available.',
+    'Accedi di nuovo all\'account.': 'Sign in to the account again.',
+    'Questo account non è stato collegato per la posta: accedi di nuovo scegliendo «Posta».': 'This account was not connected for mail: sign in again choosing "Mail".',
+    'Il server di posta non accetta l\'accesso dell\'account collegato.': 'The mail server does not accept the connected account\'s sign-in.',
+    'Il server di posta in uscita non accetta l\'accesso dell\'account collegato.': 'The outgoing mail server does not accept the connected account\'s sign-in.',
+    'Il server di posta non accetta l\'accesso dell\'account collegato: accedi di nuovo.': 'The mail server does not accept the connected account\'s sign-in: sign in again.',
     'Inserisci i dati del server forniti dal tuo provider (di solito nella sua guida «configurare un programma di posta»). Abbiamo provato a indovinarli dal tuo indirizzo.': 'Enter the server details from your provider (usually in its "set up a mail program" guide). We tried to guess them from your address.',
     'Usa la stessa password con cui accedi alla tua casella dal sito.': 'Use the same password you use to sign in to your mailbox on the website.',
     'Scrivi un indirizzo email valido, per esempio nome@esempio.it.': 'Enter a valid email address, for example name@example.com.',

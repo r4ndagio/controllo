@@ -21,6 +21,7 @@
     check: P('<path d="M20 6 9 17l-5-5"/>'),
     pin: P('<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>'),
     link: P('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+    user: P('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   };
 
   // ------------------------------------------------------------------ traduzioni
@@ -77,6 +78,16 @@
     'Copia il link (inizia con webcal://) e incollalo qui sotto.': 'Copy the link (it starts with webcal://) and paste it below.',
     'Incolla qualsiasi link a un calendario .ics o webcal://. Funziona anche con un file .ics sul PC (es. C:\\Documenti\\calendario.ics).': 'Paste any link to an .ics or webcal:// calendar. A .ics file on this PC works too (e.g. C:\\Documents\\calendar.ics).',
     'Incolla il link del calendario.': 'Paste the calendar link.',
+    'Da un account collegato': 'From a connected account', 'Da un link (ICS)': 'From a link (ICS)', Account: 'Account',
+    'Collega account Google': 'Connect Google account', 'Collega account Microsoft': 'Connect Microsoft account',
+    'Nessun account collegato con il calendario. Collegane uno:': 'No account connected with calendar access. Connect one:',
+    'Calendari da mostrare': 'Calendars to show', 'Carico i calendari…': 'Loading calendars…', 'Già collegato': 'Already connected',
+    'Nessun calendario trovato in questo account.': 'No calendars found in this account.', 'Da ricollegare': 'Needs reconnecting', Ricollega: 'Reconnect',
+    'L\'accesso a questo account è scaduto: ricollegalo per vedere i calendari.': 'Sign-in to this account expired: reconnect it to see the calendars.',
+    'La funzione Account e accessi non è disponibile.': 'The Accounts and sign-in feature is not available.',
+    'Accesso all\'account scaduto: ricollegalo in Impostazioni › Account e accessi.': 'Account sign-in expired: reconnect it in Settings › Accounts and sign-in.',
+    'L\'account non ha il permesso Calendario: ricollegalo attivando «Calendario».': 'The account does not have the Calendar permission: reconnect it with "Calendar" turned on.',
+    'Accesso negato al calendario: ricollega l\'account in Impostazioni › Account e accessi.': 'Access to the calendar denied: reconnect the account in Settings › Accounts and sign-in.',
   }, [
     [/^(\d+) impegni oggi$/, '$1 events today'], [/^1 impegno oggi$/, '1 event today'],
     [/^(\d+) messaggi da leggere$/, '$1 unread messages'], [/^1 messaggio da leggere$/, '1 unread message'],
@@ -709,7 +720,123 @@
     ], placeholder: 'https://… .ics' },
   };
 
-  function openAddCalendar(onDone) {
+  const PLOGO = {
+    google: '<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18A11 11 0 0 0 1 12c0 1.78.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.9 10.9 0 0 0 12 1 11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"/></svg>',
+    microsoft: '<svg viewBox="0 0 24 24"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg>',
+  };
+
+  /** "Collega un calendario": da un account collegato (Google / Microsoft) oppure da un link ICS */
+  async function openAddCalendar(onDone) {
+    let acc = null;
+    try { acc = await CTRL.invoke('feat:today:cal-accounts'); } catch { acc = null; }
+    const withCal = (acc?.accounts || []).filter((a) => a.calendar);
+    // "Da un account collegato" solo se l'app include l'accesso con Google o Microsoft
+    const accountMode = !!(acc && acc.available && acc.configured);
+    let mode = accountMode ? 'account' : 'link';
+    let closeFn = null;
+    const tabs = h('div', { class: 'today-addmode', hidden: !accountMode });
+    const pane = h('div', { class: 'today-addpane' });
+    const foot = h('div', { class: 'today-addfoot' });
+    const draw = () => {
+      if (!accountMode) { linkPane(); return; }
+      tabs.replaceChildren(...[['account', 'Da un account collegato', I.user], ['link', 'Da un link (ICS)', I.link]].map(([k, label, icon]) => h('button', {
+        type: 'button', class: `today-addmode-btn${mode === k ? ' on' : ''}`, onclick: () => { if (mode !== k) { mode = k; draw(); } },
+      }, h('span', { html: icon }), label)));
+      if (mode === 'account') accountPane(); else linkPane();
+    };
+    closeFn = openModal({ title: 'Collega un calendario', body: h('div', { class: 'today-add' }, tabs, pane), footer: foot });
+    const finish = () => { closeFn(); onDone?.(); };
+
+    // ---- da un account Google / Microsoft collegato
+    let selAccount = withCal.find((a) => a.status === 'ok')?.id || null;
+    let listToken = 0;
+    function accountPane() {
+      const err = h('div', { class: 'today-err', hidden: true });
+      const accountsApi = window.CTRLAccounts;
+      const connectBtn = (p) => h('button', { class: 'btn today-acc-connect', type: 'button', onclick: async () => {
+        const r = await accountsApi.connect({ provider: p, uses: ['calendar'] });
+        if (!r || !r.ok) return;
+        acc = await CTRL.invoke('feat:today:cal-accounts').catch(() => acc);
+        selAccount = r.account.id;
+        accountPane();
+      } }, h('span', { class: 'today-plogo', html: PLOGO[p] }), p === 'google' ? 'Collega account Google' : 'Collega account Microsoft');
+      const list = (acc.accounts || []).filter((a) => a.calendar);
+      const accRow = h('div', { class: 'today-acc-list' }, list.map((a) => h('button', {
+        type: 'button', class: `today-acc${a.id === selAccount ? ' on' : ''}${a.status !== 'ok' ? ' bad' : ''}`,
+        onclick: () => { selAccount = a.id; accountPane(); },
+      }, h('span', { class: 'today-plogo', html: PLOGO[a.provider] }), h('span', { class: 'today-acc-mail', 'data-no-i18n': '' }, a.email),
+      a.status !== 'ok' ? h('span', { class: 'today-chip' }, 'Da ricollegare') : null)));
+      const connectRow = h('div', { class: 'row today-acc-connects' },
+        acc.clients.google && accountsApi ? connectBtn('google') : null,
+        acc.clients.microsoft && accountsApi ? connectBtn('microsoft') : null);
+      const cals = h('div', { class: 'today-acc-cals' });
+      const okBtn = h('button', { class: 'btn primary', disabled: true }, 'Collega');
+      const picked = new Map();
+      pane.replaceChildren(
+        list.length ? h('div', { class: 'field' }, h('div', { class: 'label' }, 'Account'), accRow) : h('p', { class: 'today-hint' }, 'Nessun account collegato con il calendario. Collegane uno:'),
+        connectRow,
+        selAccount ? h('div', { class: 'field' }, h('div', { class: 'label' }, 'Calendari da mostrare'), cals) : null,
+        err);
+      foot.replaceChildren(h('button', { class: 'btn', onclick: () => closeFn() }, 'Annulla'), okBtn);
+      const sel = list.find((a) => a.id === selAccount);
+      if (!sel) return;
+      if (sel.status !== 'ok') {
+        cals.replaceChildren(h('p', { class: 'today-hint' }, 'L\'accesso a questo account è scaduto: ricollegalo per vedere i calendari.'),
+          accountsApi ? h('button', { class: 'btn', onclick: async () => {
+            const r = await accountsApi.connect({ provider: sel.provider, uses: ['calendar'], loginHint: sel.email });
+            if (r && r.ok) { acc = await CTRL.invoke('feat:today:cal-accounts').catch(() => acc); accountPane(); }
+          } }, 'Ricollega') : null);
+        return;
+      }
+      cals.replaceChildren(h('div', { class: 'today-acc-loading' }, h('span', { class: 'today-spin-dot' }), h('span', {}, 'Carico i calendari…')));
+      const my = ++listToken;
+      CTRL.invoke('feat:today:cal-account-list', sel.id).catch((e) => ({ ok: false, error: e.message })).then((res) => {
+        if (my !== listToken || !cals.isConnected) return;
+        if (!res?.ok) { cals.replaceChildren(h('div', { class: 'today-err' }, res?.error || '?')); return; }
+        if (!res.calendars.length) { cals.replaceChildren(h('p', { class: 'today-hint' }, 'Nessun calendario trovato in questo account.')); return; }
+        let i = CAL.calendars.length;
+        const update = () => { okBtn.disabled = !picked.size; };
+        cals.replaceChildren(...res.calendars.map((c) => {
+          const color = c.color || COLORS[i++ % COLORS.length];
+          if (c.primary && !c.linked) picked.set(c.id, { id: c.id, name: c.name, color });
+          return h('label', { class: `today-acc-cal${c.linked ? ' linked' : ''}` },
+            h('input', { type: 'checkbox', checked: c.linked || picked.has(c.id), disabled: c.linked, onchange: (e) => {
+              if (e.target.checked) picked.set(c.id, { id: c.id, name: c.name, color }); else picked.delete(c.id);
+              update();
+            } }),
+            h('span', { class: 'today-dot', style: { background: color } }),
+            h('span', { class: 'today-acc-cal-name', 'data-no-i18n': '' }, c.name),
+            c.linked ? h('span', { class: 'today-chip' }, 'Già collegato') : null);
+        }));
+        update();
+      });
+      okBtn.addEventListener('click', async () => {
+        if (!picked.size) return;
+        okBtn.disabled = true;
+        okBtn.textContent = CTRL.tr('Verifica in corso…');
+        err.hidden = true;
+        const res = await CTRL.invoke('feat:today:cal-add-account', { accountId: sel.id, calendars: [...picked.values()] }).catch((e) => ({ ok: false, error: e.message }));
+        okBtn.disabled = false;
+        okBtn.textContent = CTRL.tr('Collega');
+        if (!res?.ok) { err.hidden = false; err.textContent = res?.error || '?'; return; }
+        toast(`Collegato: ${res.count} eventi trovati`);
+        try { setCal(await CTRL.invoke('feat:today:cal-list')); } catch { /* ignore */ }
+        finish();
+      });
+    }
+
+    // ---- da un link ICS
+    function linkPane() {
+      const p = linkForm(finish, () => closeFn());
+      pane.replaceChildren(p.body);
+      foot.replaceChildren(...p.footer);
+      setTimeout(() => p.focus(), 30);
+    }
+
+    draw();
+  }
+
+  function linkForm(onDone, onCancel) {
     let provider = 'google';
     let color = COLORS[CAL.calendars.length % COLORS.length];
     let nameTouched = false;
@@ -731,18 +858,14 @@
     drawHelp();
     let busy = false;
     const okBtn = h('button', { class: 'btn primary' }, 'Collega');
-    const close = openModal({
-      title: 'Collega un calendario',
-      body: h('div', { class: 'form-grid' },
-        h('div', { class: 'field' }, h('div', { class: 'label' }, 'Come trovo il link?'), tabs, steps),
-        h('div', { class: 'field' }, h('label', {}, 'Link del calendario (ICS / iCal)'), urlIn,
-          h('div', { class: 'hint' }, 'Il link è privato come una password: resta solo su questo PC, cifrato.')),
-        h('div', { class: 'row' },
-          h('div', { class: 'field grow' }, h('label', {}, 'Nome'), nameIn),
-          h('div', { class: 'field' }, h('div', { class: 'label' }, 'Colore'), colorPicker(color, (c) => { color = c; }))),
-        err),
-      footer: (cl) => [h('button', { class: 'btn', onclick: cl }, 'Annulla'), okBtn],
-    });
+    const body = h('div', { class: 'form-grid' },
+      h('div', { class: 'field' }, h('div', { class: 'label' }, 'Come trovo il link?'), tabs, steps),
+      h('div', { class: 'field' }, h('label', {}, 'Link del calendario (ICS / iCal)'), urlIn,
+        h('div', { class: 'hint' }, 'Il link è privato come una password: resta solo su questo PC, cifrato.')),
+      h('div', { class: 'row' },
+        h('div', { class: 'field grow' }, h('label', {}, 'Nome'), nameIn),
+        h('div', { class: 'field' }, h('div', { class: 'label' }, 'Colore'), colorPicker(color, (c) => { color = c; }))),
+      err);
     const submit = async () => {
       if (busy) return;
       const url = urlIn.value.trim();
@@ -757,13 +880,13 @@
       okBtn.disabled = false;
       okBtn.textContent = CTRL.tr('Collega');
       if (!res?.ok) { err.hidden = false; err.textContent = res?.error || '?'; return; }
-      close();
       toast(`Collegato: ${res.count} eventi trovati`);
       try { setCal(await CTRL.invoke('feat:today:cal-list')); } catch { /* ignore */ }
       onDone?.();
     };
     okBtn.addEventListener('click', submit);
     urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    return { body, footer: [h('button', { class: 'btn', onclick: () => onCancel() }, 'Annulla'), okBtn], focus: () => urlIn.focus() };
   }
 
   function openEditCalendar(cal, onDone) {
@@ -777,7 +900,7 @@
       body: h('div', { class: 'form-grid' },
         h('div', { class: 'field' }, h('label', {}, 'Nome'), nameIn),
         h('div', { class: 'field' }, h('div', { class: 'label' }, 'Colore'), colorPicker(color, (c) => { color = c; })),
-        h('div', { class: 'field' }, h('label', {}, 'Nuovo link (facoltativo)'), urlIn, h('div', { class: 'hint' }, 'Lascia vuoto per mantenere il link attuale.')),
+        cal.source === 'account' ? null : h('div', { class: 'field' }, h('label', {}, 'Nuovo link (facoltativo)'), urlIn, h('div', { class: 'hint' }, 'Lascia vuoto per mantenere il link attuale.')),
         err),
       footer: (cl) => [h('button', { class: 'btn', onclick: cl }, 'Annulla'), okBtn],
     });
@@ -798,6 +921,7 @@
     const d = new Date(c.fetchedAt);
     const sameDay = startOfDay(+d).getTime() === startOfDay().getTime();
     return h('div', { class: 'tr-desc' },
+      c.account ? h('span', { 'data-no-i18n': '' }, `${c.account} · `) : null,
       h('span', {}, sameDay ? `Aggiornato alle ${hm(+d)}` : `Aggiornato il ${d.toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`),
       ' · ', h('span', {}, c.count === 1 ? '1 evento nei prossimi 14 giorni' : `${c.count} eventi nei prossimi 14 giorni`));
   }

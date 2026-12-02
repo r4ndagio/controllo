@@ -64,24 +64,79 @@ exports.register = (ctx) => {
   // ------------------------------------------------------------ eventi verso l'interfaccia
   const emit = (id, type, payload = {}) => ctx.send('feat:mail:event', { id, type, ...payload });
 
+  // ------------------------------------------------------------ accesso con account collegato (OAuth / XOAUTH2)
+  const ACC_ID_RE = /^acc-[0-9a-f]{10}$/;
+  const friendly = (kind, message, code) => Object.assign(new Error(code || kind), { code: code || kind, friendly: { kind, message } });
+  /** token di accesso aggiornato dalla funzione "Account e accessi" */
+  const oauthToken = (accountId) => async (force = false) => {
+    const api = ctx.use('accounts');
+    if (!api) throw friendly('config', 'La funzione Account e accessi non è disponibile.');
+    try {
+      return await api.getAccessToken(accountId, 'mail', { force });
+    } catch (e) {
+      if (e.code === 'network') throw friendly('network', e.message || 'Nessuna connessione a Internet.');
+      if (e.code === 'server') throw friendly('server', e.message || 'Il server ha restituito un errore.');
+      throw friendly('auth', e.message || 'Accedi di nuovo all\'account.', 'reauth');
+    }
+  };
+
+  /** server di posta per gli account collegati (i test possono usare server finti locali) */
+  function oauthServers(provider) {
+    const test = (v) => {
+      const m = /^127\.0\.0\.1:(\d{2,5})$/.exec(String(v || ''));
+      return m && process.env.CONTROLLO_OAUTH_TEST_BASE ? { host: '127.0.0.1', port: Number(m[1]), security: 'none' } : null;
+    };
+    const ti = test(process.env.CONTROLLO_OAUTH_TEST_IMAP);
+    const ts = test(process.env.CONTROLLO_OAUTH_TEST_SMTP);
+    if (provider === 'google') return { provider: 'gmail', imap: ti || { ...PROVIDERS.gmail.imap }, smtp: ts || { ...PROVIDERS.gmail.smtp } };
+    return {
+      provider: 'outlook',
+      imap: ti || { host: 'outlook.office365.com', port: 993, security: 'tls' },
+      smtp: ts || { host: 'smtp.office365.com', port: 587, security: 'starttls' },
+    };
+  }
+
   function startAccount(id) {
     if (accounts.has(id)) return accounts.get(id);
     const a = stored(id);
     if (!a) return null;
-    const pass = decrypt(a.pass);
     const { Account } = require('./mail/account');
+    if (a.auth === 'oauth2') {
+      const { pass: _x, ...ocfg } = a;
+      const acc = new Account({ id, cfg: ocfg, pass: '', cache: cacheFor(id), getToken: oauthToken(a.accountId) });
+      wire(id, acc);
+      acc.start();
+      return acc;
+    }
+    const pass = decrypt(a.pass);
     const { pass: _p, ...cfg } = a;
     const acc = new Account({ id, cfg, pass: pass || '', cache: cacheFor(id) });
+    wire(id, acc);
+    if (pass == null) { acc.state = 'auth'; acc.error = { kind: 'auth', message: 'Password non leggibile su questo PC: inseriscila di nuovo.' }; acc.stopped = false; return acc; }
+    acc.start();
+    return acc;
+  }
+
+  function wire(id, acc) {
     acc.on('state', (st) => emit(id, 'state', st));
     acc.on('folders', (folders) => emit(id, 'folders', { folders, special: acc.special }));
     acc.on('folder', (folder) => emit(id, 'folder', { folder }));
     acc.on('unread', (count) => emit(id, 'unread', { count }));
     acc.on('new', (items) => emit(id, 'new', { items }));
     accounts.set(id, acc);
-    if (pass == null) { acc.state = 'auth'; acc.error = { kind: 'auth', message: 'Password non leggibile su questo PC: inseriscila di nuovo.' }; acc.stopped = false; return acc; }
-    acc.start();
-    return acc;
   }
+
+  // account collegato di nuovo (o accesso ripristinato): riconnette le caselle in attesa di accesso
+  setImmediate(() => {
+    const api = ctx.use('accounts');
+    if (!api) return;
+    api.onChange((list) => {
+      const ok = new Set((list || []).filter((x) => x.status === 'ok').map((x) => x.id));
+      for (const acc of accounts.values()) {
+        if (acc.cfg.auth === 'oauth2' && acc.state === 'auth' && ok.has(acc.cfg.accountId)) acc.reconnect();
+      }
+    });
+  });
 
   async function stopAccount(id) {
     const acc = accounts.get(id);
@@ -190,6 +245,43 @@ exports.register = (ctx) => {
     const prev = d.accounts[id];
     const serverChanged = !prev || prev.email !== cfg.email || prev.imap?.host !== cfg.imap.host;
     d.accounts[id] = { ...cfg, pass: encrypted, created: prev?.created || Date.now() };
+    saveData(d);
+    await stopAccount(id);
+    if (serverChanged) cacheFor(id).destroy();
+    startAccount(id);
+    return { ok: true, account: publicInfo(id) };
+  });
+
+  // casella di un account collegato con "Accedi con Google / Microsoft" (XOAUTH2, nessuna password)
+  handle('setup-oauth', async (id, raw) => {
+    needId(id);
+    const r = raw && typeof raw === 'object' ? raw : {};
+    if (typeof r.accountId !== 'string' || !ACC_ID_RE.test(r.accountId)) throw bad();
+    const api = ctx.use('accounts');
+    const info = api && api.get(r.accountId);
+    if (!info) return { ok: false, error: 'Account non trovato: collegalo di nuovo in Impostazioni › Account e accessi.', kind: 'config' };
+    if (!info.uses.includes('mail')) return { ok: false, error: 'Questo account non è stato collegato per la posta: accedi di nuovo scegliendo «Posta».', kind: 'config' };
+    const srv = oauthServers(info.provider);
+    const { cfg, error } = U.normalizeConfig({
+      email: info.email, name: U.str(r.name, 120) || info.name || '', provider: srv.provider, user: info.email, imap: srv.imap, smtp: srv.smtp,
+    });
+    if (error) return { ok: false, error, kind: 'config' };
+    Object.assign(cfg, { auth: 'oauth2', accountId: info.id });
+    const getToken = oauthToken(info.id);
+    let token;
+    try { token = (await getToken(false)).token; } catch (e) { return { ok: false, error: e.friendly.message, kind: e.friendly.kind }; }
+    let imap = await testImap(cfg, token, info.email);
+    if (!imap.ok && imap.kind === 'auth') {
+      try { token = (await getToken(true)).token; } catch (e) { return { ok: false, error: e.friendly.message, kind: e.friendly.kind }; }
+      imap = await testImap(cfg, token, info.email);
+    }
+    if (!imap.ok) return { ok: false, error: imap.kind === 'auth' ? 'Il server di posta non accetta l\'accesso dell\'account collegato.' : imap.message, kind: imap.kind, where: 'imap', detail: imap.detail || '' };
+    const smtp = await testSmtp(cfg, token, info.email);
+    if (!smtp.ok) return { ok: false, error: smtp.kind === 'auth' ? 'Il server di posta in uscita non accetta l\'accesso dell\'account collegato.' : smtp.message, kind: smtp.kind, where: 'smtp', detail: smtp.detail || '' };
+    const d = data();
+    const prev = d.accounts[id];
+    const serverChanged = !prev || prev.email !== cfg.email || prev.imap?.host !== cfg.imap.host;
+    d.accounts[id] = { ...cfg, created: prev?.created || Date.now() };
     saveData(d);
     await stopAccount(id);
     if (serverChanged) cacheFor(id).destroy();
