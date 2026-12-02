@@ -7,7 +7,7 @@
 **Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
 WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 25+ more, side by side, each in its own private session.
 
-![Version](https://img.shields.io/badge/version-1.2.1-6d5dfc?style=flat)
+![Version](https://img.shields.io/badge/version-1.3.0-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
@@ -83,6 +83,7 @@ account to create, no subscription and no telemetry.
 ### Mail
 
 - A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, signatures, push for new mail with IMAP IDLE.
+- **Sign in with Google** through your browser: no passwords, no app passwords. Your Google calendars can be picked directly too (*Settings › Account e accessi*).
 - Presets for Gmail, iCloud, Yahoo, Libero, Virgilio, Aruba and any custom server (app passwords). HTML mail is shown in a sandbox with **remote images blocked** until you allow them. Passwords are encrypted on your PC and never reach the interface.
 
 ### Built-in browser and ad blocker

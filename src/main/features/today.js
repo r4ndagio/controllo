@@ -29,6 +29,11 @@ exports.register = (ctx) => {
     'Riunione tra poco': 'Meeting soon',
     'Clic per partecipare': 'Click to join',
     'Inizia ora': 'Starting now',
+    'La funzione Account e accessi non è disponibile.': 'The Accounts and sign-in feature is not available.',
+    'Accesso all\'account scaduto: ricollegalo in Impostazioni › Account e accessi.': 'Account sign-in expired: reconnect it in Settings › Accounts and sign-in.',
+    'L\'account non ha il permesso Calendario: ricollegalo attivando «Calendario».': 'The account does not have the Calendar permission: reconnect it with "Calendar" turned on.',
+    'Accesso negato al calendario: ricollega l\'account in Impostazioni › Account e accessi.': 'Access to the calendar denied: reconnect the account in Settings › Accounts and sign-in.',
+    Errore: 'Error',
   }, [
     [/^Errore del server \((\d+)\)$/, 'Server error ($1)'],
     [/^Tra (\d+) min: (.+)$/, 'In $1 min: $2'],
@@ -146,6 +151,33 @@ exports.register = (ctx) => {
   ipc('cal-add', async (arg = {}) => {
     if (!arg || typeof arg !== 'object') return { ok: false };
     const res = await cal.add({ name: str(arg.name, 200), color: str(arg.color, 10), url: str(arg.url) });
+    if (res.ok) { start(); ensureTimers(); push(); tick(); }
+    return res;
+  });
+  // calendari degli account collegati (Google / Microsoft) in "Account e accessi"
+  const ACC_ID_RE = /^acc-[0-9a-f]{10}$/;
+  ipc('cal-accounts', () => {
+    const api = ctx.use('accounts');
+    if (!api) return { ok: false, available: false, accounts: [] };
+    const clients = api.clients();
+    return {
+      ok: true, available: true,
+      configured: !!(clients.google?.configured || clients.microsoft?.configured),
+      clients: { google: !!clients.google?.configured, microsoft: !!clients.microsoft?.configured },
+      accounts: api.list().map((a) => ({ id: a.id, provider: a.provider, email: a.email, status: a.status, calendar: a.uses.includes('calendar') })),
+    };
+  });
+  ipc('cal-account-list', (accountId) => {
+    if (typeof accountId !== 'string' || !ACC_ID_RE.test(accountId)) return { ok: false, error: 'Dati non validi.' };
+    return cal.accountCalendars(accountId);
+  });
+  ipc('cal-add-account', async (arg = {}) => {
+    if (!arg || typeof arg !== 'object' || typeof arg.accountId !== 'string' || !ACC_ID_RE.test(arg.accountId) || !Array.isArray(arg.calendars)) return { ok: false, error: 'Dati non validi.' };
+    const picks = arg.calendars.slice(0, 50)
+      .filter((c) => c && typeof c.id === 'string' && c.id.length > 0 && c.id.length <= 1000 && !/[\r\n\0]/.test(c.id))
+      .map((c) => ({ id: c.id, name: str(c.name, 200) || '', color: str(c.color, 10) || '' }));
+    if (!picks.length) return { ok: false, error: 'Dati non validi.' };
+    const res = await cal.addFromAccount(arg.accountId, picks);
     if (res.ok) { start(); ensureTimers(); push(); tick(); }
     return res;
   });

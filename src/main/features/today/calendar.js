@@ -233,7 +233,21 @@ function createCalendar(ctx, { T }) {
     return parseCalendar(text, calId);
   }
 
+  // calendari degli account collegati (Google / Microsoft): caricati solo se servono
+  let remoteApi = null;
+  const remote = () => (remoteApi ||= require('./remote').createRemote(ctx, { T }));
+
   async function refreshOne(cal) {
+    if (cal.source) {
+      try {
+        const events = await remote().fetchEvents(cal, { plain, findJoin });
+        loadCache()[cal.id] = { fetchedAt: Date.now(), events };
+        status.set(cal.id, { error: null, fetchedAt: Date.now() });
+      } catch (err) {
+        status.set(cal.id, { error: String(err.message || err).slice(0, 300), fetchedAt: loadCache()[cal.id]?.fetchedAt || 0 });
+      }
+      return;
+    }
     const url = decrypt(cal);
     if (!url) { status.set(cal.id, { error: T('Link illeggibile: ricollega il calendario.'), fetchedAt: 0 }); return; }
     try {
@@ -283,8 +297,55 @@ function createCalendar(ctx, { T }) {
         error: st.error || null,
         count: (c[cal.id]?.events || []).length,
         kind: cal.kind || 'ics',
+        source: cal.source ? 'account' : 'ics',
+        account: cal.source ? accountEmail(cal.source.accountId) : undefined,
       };
     });
+  }
+
+  function accountEmail(id) {
+    try { return ctx.use('accounts')?.get(id)?.email || ''; } catch { return ''; }
+  }
+
+  /** calendari disponibili in un account collegato (per la scelta nell'interfaccia) */
+  async function accountCalendars(accountId) {
+    try {
+      const res = await remote().listCalendars(accountId);
+      const linked = new Set(calendars().filter((c) => c.source && c.source.accountId === accountId).map((c) => c.source.calendarId));
+      return { ok: true, ...res, calendars: res.calendars.map((c) => ({ ...c, linked: linked.has(c.id) })) };
+    } catch (err) {
+      return { ok: false, error: String(err.message || err).slice(0, 300) };
+    }
+  }
+
+  /** collega uno o più calendari di un account (verificati scaricando gli eventi) */
+  async function addFromAccount(accountId, picks) {
+    const info = ctx.use('accounts')?.get(accountId);
+    if (!info) return { ok: false, error: T('Accesso all\'account scaduto: ricollegalo in Impostazioni › Account e accessi.') };
+    const existing = new Set(calendars().filter((c) => c.source && c.source.accountId === accountId).map((c) => c.source.calendarId));
+    const todo = picks.filter((p) => !existing.has(p.id));
+    if (!todo.length) return { ok: true, count: 0, added: 0 };
+    if (calendars().length + todo.length > MAX_CALENDARS) return { ok: false, error: T('Hai raggiunto il numero massimo di calendari.') };
+    const kind = info.provider === 'google' ? 'google' : 'outlook';
+    const created = todo.map((p) => ({
+      id: `cal-${crypto.randomBytes(5).toString('hex')}`, name: cleanName(p.name) || T('Calendario'), color: isColor(p.color) ? p.color : '#6d5dfc',
+      enabled: true, kind, source: { accountId, calendarId: p.id }, added: Date.now(),
+    }));
+    let results;
+    try {
+      results = await Promise.all(created.map((cal) => remote().fetchEvents(cal, { plain, findJoin })));
+    } catch (err) {
+      return { ok: false, error: String(err.message || err).slice(0, 300) };
+    }
+    saveCalendars([...calendars(), ...created]);
+    let count = 0;
+    created.forEach((cal, i) => {
+      loadCache()[cal.id] = { fetchedAt: Date.now(), events: results[i] };
+      status.set(cal.id, { error: null, fetchedAt: Date.now() });
+      count += results[i].length;
+    });
+    saveCache();
+    return { ok: true, count, added: created.length };
   }
 
   function snapshot() {
@@ -324,7 +385,7 @@ function createCalendar(ctx, { T }) {
     if (name !== undefined) cal.name = cleanName(name) || cal.name;
     if (color !== undefined && isColor(color)) cal.color = color;
     if (enabled !== undefined) cal.enabled = !!enabled;
-    if (url !== undefined && String(url).trim()) {
+    if (url !== undefined && String(url).trim() && !cal.source) {
       const u = normalizeUrl(url);
       if (!u) return { ok: false, error: T('Link non valido: incolla l\'indirizzo che inizia con https:// (o webcal://).') };
       try {
@@ -362,7 +423,7 @@ function createCalendar(ctx, { T }) {
   }
 
   return {
-    refresh, events, snapshot, add, update, remove, move, flushCache,
+    refresh, events, snapshot, add, update, remove, move, flushCache, accountCalendars, addFromAccount,
     hasCalendars: () => calendars().some((c) => c.enabled !== false),
     lastRefresh: () => lastRefresh,
     cacheAge: () => {

@@ -13,14 +13,20 @@ const POLL_MS = 5 * 60 * 1000;
 const BACK_TO_INBOX_MS = 30 * 1000;
 const PARSED_LRU = 8;
 
+const isOAuth = (cfg) => cfg && cfg.auth === 'oauth2';
+
+/** pass: la password, oppure il token di accesso per gli account collegati con OAuth (XOAUTH2) */
 function imapOptions(cfg, pass, extra = {}) {
   const sec = cfg.imap.security;
+  const user = extra.user || cfg.user || cfg.email;
   return {
     host: cfg.imap.host,
     port: cfg.imap.port,
     secure: sec === 'tls',
     doSTARTTLS: sec === 'starttls' ? true : (sec === 'none' ? false : undefined),
-    auth: { user: extra.user || cfg.user || cfg.email, pass },
+    auth: isOAuth(cfg) ? { user, accessToken: pass } : { user, pass },
+    // Exchange Online chiude la sessione IMAP quando scade il token: imapflow la chiude prima, in un momento libero
+    sessionExpires: isOAuth(cfg) && extra.expires ? extra.expires : undefined,
     logger: false,
     clientInfo: { name: 'CONTROLLO' },
     tls: cfg.allowInvalidCert ? { rejectUnauthorized: false } : undefined,
@@ -39,7 +45,7 @@ function smtpOptions(cfg, pass, extra = {}) {
     secure: sec === 'tls',
     requireTLS: sec === 'starttls',
     ignoreTLS: sec === 'none',
-    auth: { user: extra.user || cfg.user || cfg.email, pass },
+    auth: isOAuth(cfg) ? { type: 'OAuth2', user: extra.user || cfg.user || cfg.email, accessToken: pass } : { user: extra.user || cfg.user || cfg.email, pass },
     tls: cfg.allowInvalidCert ? { rejectUnauthorized: false } : undefined,
     connectionTimeout: 20000,
     greetingTimeout: 15000,
@@ -68,11 +74,14 @@ function compose(cfg, msg) {
 }
 
 class Account extends EventEmitter {
-  constructor({ id, cfg, pass, cache }) {
+  /** getToken (solo account OAuth): async (force) → { token, expires }; gli errori hanno .friendly */
+  constructor({ id, cfg, pass, cache, getToken }) {
     super();
     this.id = id;
     this.cfg = cfg;
     this.pass = pass;
+    this.getToken = typeof getToken === 'function' ? getToken : null;
+    this.tokenExpires = 0;
     this.cache = cache;
     this.client = null;
     this.state = 'idle';
@@ -130,10 +139,30 @@ class Account extends EventEmitter {
     return this.connecting;
   }
 
-  async doConnect() {
+  /** credenziale per IMAP/SMTP: la password, o un token di accesso aggiornato (OAuth) */
+  async credential(force = false) {
+    if (!this.getToken) return this.pass;
+    const t = await this.getToken(force);
+    this.tokenExpires = t.expires || 0;
+    return t.token;
+  }
+
+  async doConnect(retried = false) {
     this.setState('connecting', this.error);
+    let secret;
+    try {
+      secret = await this.credential(retried);
+    } catch (err) {
+      if (this.stopped) return;
+      const fe = err.friendly || U.friendlyError(err, 'imap');
+      if (fe.kind === 'auth') { this.setState('auth', fe); return; }
+      this.setState('offline', fe);
+      this.scheduleReconnect();
+      return;
+    }
+    if (this.stopped) return;
     const { ImapFlow } = require('imapflow');
-    const client = new ImapFlow(imapOptions(this.cfg, this.pass));
+    const client = new ImapFlow(imapOptions(this.cfg, secret, { expires: this.tokenExpires }));
     client.on('error', (err) => { this.lastError = err; });
     client.on('close', () => this.onClose(client));
     client.on('exists', (ev) => { if (client === this.client) this.scheduleRefresh(ev.path, 300, true); });
@@ -154,6 +183,9 @@ class Account extends EventEmitter {
       try { client.close(); } catch { /* ignore */ }
       if (this.stopped) return;
       const fe = U.friendlyError(err, 'imap');
+      // OAuth: il token potrebbe essere appena scaduto o revocato lato server: un solo nuovo tentativo con un token nuovo
+      if (fe.kind === 'auth' && this.getToken && !retried) { await this.doConnect(true); return; }
+      if (fe.kind === 'auth' && this.getToken) { this.setState('auth', { ...fe, message: 'Il server di posta non accetta l\'accesso dell\'account collegato: accedi di nuovo.' }); return; }
       if (fe.kind === 'auth') { this.setState('auth', fe); return; } // senza password giusta è inutile riprovare
       this.setState('offline', fe);
       this.scheduleReconnect();
@@ -165,6 +197,12 @@ class Account extends EventEmitter {
     this.client = null;
     this.stopPoll();
     if (this.stopped) return;
+    // OAuth: sessione chiusa perché il token sta per scadere → nuova connessione subito, senza avvisi
+    if (this.getToken && (client._sessionExpiring || (this.tokenExpires && Date.now() > this.tokenExpires - 6 * 60 * 1000))) {
+      this.attempt = 0;
+      this.connect();
+      return;
+    }
     this.setState('offline', U.friendlyError(this.lastError || { code: 'NoConnection' }));
     this.scheduleReconnect();
   }
@@ -546,13 +584,26 @@ class Account extends EventEmitter {
   async send(msg, { pass } = {}) {
     const nodemailer = require('nodemailer');
     const { raw, envelope } = await compose(this.cfg, msg);
-    const transport = nodemailer.createTransport(smtpOptions(this.cfg, pass || this.pass));
-    try {
-      await transport.sendMail({ envelope, raw });
-    } catch (err) {
-      throw Object.assign(err, { friendly: U.friendlyError(err, 'smtp') });
-    } finally {
-      try { transport.close(); } catch { /* ignore */ }
+    const trySend = async (secret) => {
+      const transport = nodemailer.createTransport(smtpOptions(this.cfg, secret));
+      try {
+        await transport.sendMail({ envelope, raw });
+      } catch (err) {
+        throw Object.assign(err, { friendly: U.friendlyError(err, 'smtp') });
+      } finally {
+        try { transport.close(); } catch { /* ignore */ }
+      }
+    };
+    if (this.getToken) {
+      // OAuth: token aggiornato; se il server lo rifiuta, un nuovo tentativo con un token nuovo
+      try {
+        await trySend(await this.credential(false));
+      } catch (err) {
+        if (!err.friendly || err.friendly.kind !== 'auth' || err.code === 'reauth') throw err;
+        await trySend(await this.credential(true));
+      }
+    } else {
+      await trySend(pass || this.pass);
     }
     let warning = null;
     if (this.saveSent && this.special.sent) {
