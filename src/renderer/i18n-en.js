@@ -18,6 +18,11 @@
     'Nuova versione': 'New version', 'Scarica aggiornamento': 'Download update', 'Più tardi': 'Later',
     'Importa…': 'Import…', 'Esporta…': 'Export…', 'Backup': 'Backup', 'Badge': 'Badges', 'Tema': 'Theme', 'Lingua': 'Language',
 
+    'Aggiorna ora': 'Update now', 'Pagina della release': 'Release page', 'Aggiornamenti': 'Updates',
+    'CONTROLLO. scaricherà l’aggiornamento e si riavvierà al termine.': 'CONTROLLO. will download the update and restart when it is installed.',
+    'Aggiornamento di CONTROLLO.': 'Updating CONTROLLO.', 'Avanzamento aggiornamento': 'Update progress',
+    'Installazione in corso…': 'Installing…', 'Download in corso…': 'Downloading…',
+    'Aggiornamento non riuscito. Riprova o apri la pagina della release.': 'Update failed. Try again or open the release page.',
     'Controlla aggiornamenti': 'Check for updates',
     'Controlla se è disponibile una nuova versione.': 'Check whether a new version is available.',
     'Il controllo degli aggiornamenti è disponibile su Windows.': 'Update checks are available on Windows.',

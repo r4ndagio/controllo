@@ -105,15 +105,19 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   };
   const svcById = (id) => S.services.find((s) => s.id === id);
 
+  function flushState() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    api.saveState({
+      settings: S.settings, services: S.services, workspaces: S.workspaces,
+      activeWorkspace: S.activeWorkspace, activeService: S.activeService, todos: S.todos,
+      notifHistory: S.notifHistory, feat: S.feat,
+    });
+  }
+
   function save() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      api.saveState({
-        settings: S.settings, services: S.services, workspaces: S.workspaces,
-        activeWorkspace: S.activeWorkspace, activeService: S.activeService, todos: S.todos,
-        notifHistory: S.notifHistory, feat: S.feat,
-      });
-    }, 150);
+    saveTimer = setTimeout(flushState, 150);
   }
 
   function newService(recipe, overrides = {}) {
@@ -406,7 +410,9 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     renderInboxButton();
     $('#lock-btn').innerHTML = S.hasLock ? ICON.lock : ICON.unlock;
     $('#settings-btn').innerHTML = ICON.gear;
-    for (const [id, button] of [['inbox', '#inbox-btn'], ['tasks', '#todo-btn'], ['dnd', '#dnd-btn']]) $(button).hidden = sidebarHidden(id);
+    $('#update-btn').innerHTML = ICON.download;
+    for (const [id, button] of [['inbox', '#inbox-btn'], ['tasks', '#todo-btn'], ['dnd', '#dnd-btn'], ['lock', '#lock-btn'], ['settings', '#settings-btn'], ['workspaces', '#ws-btn']]) $(button).hidden = sidebarHidden(id);
+    renderUpdateBadge();
   }
 
   // ================================================================ sidebar
@@ -448,7 +454,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       list.append(item);
     });
 
-    const add = h('button', { class: 'service-item add-item', title: 'Aggiungi servizio (Ctrl+N)', onclick: openAddService },
+    const add = h('button', { class: 'service-item add-item', hidden: sidebarHidden('add-service'), title: 'Aggiungi servizio (Ctrl+N)', onclick: openAddService },
       h('div', { class: 'svc-icon', html: ICON.plus }), h('span', { class: 'svc-label' }, 'Aggiungi'));
     add.addEventListener('dragover', (e) => { if (dragId) e.preventDefault(); });
     add.addEventListener('drop', (e) => { e.preventDefault(); if (dragId) moveService(dragId, null); });
@@ -1013,11 +1019,67 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   }
 
   // ================================================================ modals
+  let releaseStatus, releaseProgress, releaseProgressText, closeReleaseProgress, paintUpdateControls;
+  const updateBusy = (data) => data?.phase === 'downloading' || data?.phase === 'installing';
+  const updateExplanation = 'CONTROLLO. scaricherà l’aggiornamento e si riavvierà al termine.';
+
+  function renderUpdateBadge() {
+    const button = $('#update-btn');
+    const version = releaseStatus?.update?.version;
+    button.hidden = !version || sidebarHidden('updates');
+    if (version) {
+      button.title = `${I18N.tr('Aggiornamento disponibile')}: ${version}`;
+      button.setAttribute('aria-label', button.title);
+    }
+  }
+
+  function applyUpdateStatus(status, reveal = false) {
+    if (!status) return;
+    const wasBusy = updateBusy(releaseStatus);
+    releaseStatus = status;
+    renderUpdateBadge();
+    paintUpdateControls?.(status);
+    if (updateBusy(status)) {
+      if ((!wasBusy || reveal) && !closeReleaseProgress && !locked) {
+        releaseProgress = h('progress', { max: '100', value: 0, 'aria-label': 'Avanzamento aggiornamento' });
+        releaseProgressText = h('p', { role: 'status' });
+        closeReleaseProgress = openModal({ title: 'Aggiornamento di CONTROLLO.', size: 'sm',
+          body: h('div', { class: 'update-progress' }, releaseProgressText, releaseProgress),
+          onClose: () => { closeReleaseProgress = null; } });
+      }
+      if (releaseProgress) {
+        releaseProgress.value = status.progress || 0;
+        releaseProgressText.textContent = status.phase === 'installing' ? I18N.tr('Installazione in corso…')
+          : `${I18N.tr('Download in corso…')} ${status.progress || 0}%`;
+      }
+    } else if (wasBusy) {
+      closeReleaseProgress?.();
+      if (status.phase === 'failed') toast('Aggiornamento non riuscito. Riprova o apri la pagina della release.', { error: true });
+    }
+  }
+
+  async function startReleaseInstall(update) {
+    if (!update || updateBusy(releaseStatus) || locked) return;
+    if (!update.installable) { api.openExternal(update.url); return; }
+    try {
+      applyUpdateStatus(await api.installUpdate(update.version));
+    } catch { toast('Aggiornamento non riuscito. Riprova o apri la pagina della release.', { error: true }); }
+  }
+
+  function openSidebarUpdate() {
+    if (locked) return;
+    if (updateBusy(releaseStatus)) { applyUpdateStatus(releaseStatus, true); return; }
+    closeSettings?.();
+    openSettings('info');
+  }
+
   function renderUpdateControls() {
     const status = h('div', { role: 'status' });
     const checkedAt = h('small', { class: 'hint' });
-    const download = h('button', { class: 'btn primary', hidden: true }, 'Scarica aggiornamento');
-    const check = h('button', { class: 'btn' }, 'Controlla aggiornamenti');
+    const updateButton = h('button', { class: 'btn primary', hidden: true });
+    const pageButton = h('button', { class: 'btn', hidden: true }, 'Pagina della release');
+    const description = h('p', { class: 'hint update-restart-hint', hidden: true }, updateExplanation);
+    const check = h('button', { class: 'btn', disabled: true }, 'Controlla aggiornamenti');
     const messages = {
       idle: 'Controlla se è disponibile una nuova versione.',
       unsupported: 'Il controllo degli aggiornamenti è disponibile su Windows.',
@@ -1026,24 +1088,31 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       error: 'Controllo non riuscito. Riprova tra poco.',
     };
     function render(data) {
-      status.textContent = I18N.tr(messages[data.result]);
-      if (data.result === 'available') status.textContent += `: ${data.update.version}`;
+      if (!data) return;
+      status.textContent = I18N.tr(data.phase === 'failed' ? 'Aggiornamento non riuscito. Riprova o apri la pagina della release.' : messages[data.result]);
+      if (data.result === 'available' && data.phase !== 'failed') status.textContent += `: ${data.update.version}`;
       checkedAt.textContent = data.checkedAt
         ? `${I18N.tr('Ultimo controllo')}: ${new Date(data.checkedAt).toLocaleString(I18N.locale)}` : '';
-      check.disabled = data.result === 'unsupported';
-      download.hidden = !data.update;
-      download.onclick = data.update ? () => api.openExternal(data.update.url) : null;
+      check.disabled = data.result === 'unsupported' || updateBusy(data);
+      updateButton.hidden = !data.update;
+      updateButton.disabled = updateBusy(data);
+      updateButton.textContent = I18N.tr(data.update?.installable ? 'Aggiorna ora' : 'Scarica aggiornamento');
+      updateButton.onclick = data.update ? () => startReleaseInstall(data.update) : null;
+      pageButton.hidden = !data.update?.installable;
+      description.hidden = !data.update?.installable;
+      pageButton.onclick = data.update ? () => api.openExternal(data.update.url) : null;
     }
     const failed = () => render({ result: 'error' });
-    check.disabled = true;
-    api.updateStatus().then(render, failed);
+    paintUpdateControls = render;
+    if (releaseStatus) render(releaseStatus);
+    else api.updateStatus().then(applyUpdateStatus, failed);
     check.onclick = async () => {
       check.disabled = true;
       status.textContent = I18N.tr('Controllo in corso…');
-      try { render(await api.checkUpdates()); } catch { failed(); }
+      try { applyUpdateStatus(await api.checkUpdates()); } catch { failed(); }
     };
-    return h('div', { class: 'card update-controls' }, status, checkedAt,
-      h('div', { class: 'row' }, check, download));
+    return h('div', { class: 'card update-controls' }, status, checkedAt, description,
+      h('div', { class: 'row' }, check, updateButton, pageButton));
   }
 
   function openModal({ title, body, footer, size = 'md', onClose, className = '' }) {
@@ -1486,7 +1555,9 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
           ...FX.views.filter((view) => view.sidebar).sort((a, b) => (a.order ?? 50) - (b.order ?? 50)),
           ...FX.panels,
           { id: 'inbox', title: 'Centro notifiche' }, { id: 'tasks', title: 'Attività' },
-          { id: 'dnd', title: 'Non disturbare' },
+          { id: 'dnd', title: 'Non disturbare' }, { id: 'lock', title: 'Blocca' },
+          { id: 'workspaces', title: 'Aree di lavoro' }, { id: 'add-service', title: 'Aggiungi servizio' },
+          { id: 'settings', title: 'Impostazioni' }, { id: 'updates', title: 'Aggiornamenti' },
         ];
         return [
           h('div', { class: 'section-title' }, 'Funzioni nella barra laterale'),
@@ -1495,9 +1566,10 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
             const hidden = new Set(hiddenSidebarEntries());
             if (visible) hidden.delete(entry.id); else hidden.add(entry.id);
             setSetting('hiddenSidebarEntries', [...hidden]);
+            renderSidebar();
             renderFeatureButtons();
           }))),
-          h('button', { class: 'btn', onclick: () => { setSetting('hiddenSidebarEntries', []); renderFeatureButtons(); rerender(); } }, 'Ripristina pulsanti'),
+          h('button', { class: 'btn', onclick: () => { setSetting('hiddenSidebarEntries', []); renderSidebar(); renderFeatureButtons(); rerender(); } }, 'Ripristina pulsanti'),
         ];
       }
       case 'notifications':
@@ -2145,6 +2217,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     if (locked) return;
     locked = true;
     closeCtx();
+    closeReleaseProgress?.();
     $('#modal-root').replaceChildren();
     closeFind();
     $('#app').classList.add('is-locked');
@@ -2226,6 +2299,19 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
 
   function bindEvents() {
     $('#ws-btn').addEventListener('click', workspaceMenu);
+    $('#update-btn').addEventListener('click', openSidebarUpdate);
+    $('#sidebar').addEventListener('contextmenu', (event) => {
+      if (locked || event.target.closest('.service-item:not(.add-item)')) return;
+      event.preventDefault();
+      showMenu(event.clientX, event.clientY, [{ label: 'Personalizza la barra laterale', icon: ICON.gear, fn: () => openSettings('sidebar') }]);
+    });
+    api.on('updates:status', applyUpdateStatus);
+    api.on('updates:prepare', () => {
+      emit('update:prepare');
+      flushState();
+      api.updatePrepared();
+    });
+    api.updateStatus().then(applyUpdateStatus, () => {});
     $('#todo-btn').addEventListener('click', toggleTodos);
     $('#inbox-btn').addEventListener('click', toggleInbox);
     $('#dnd-btn').addEventListener('click', toggleDnd);

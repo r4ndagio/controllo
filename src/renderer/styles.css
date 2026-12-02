@@ -670,3 +670,8 @@ kbd { background: var(--surface); border: 1px solid var(--border); border-bottom
 .tour-card h2 { margin: 5px 0 8px; }
 .tour-card p { color: var(--muted); line-height: 1.5; margin: 0 0 16px; }
 .tour-actions { justify-content: flex-end; flex-wrap: wrap; }
+
+.sidebar .sidebar-update { background: var(--accent); color: #fff; flex: none; }
+.sidebar .sidebar-update:hover, .sidebar .sidebar-update:focus-visible { background: var(--accent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.update-progress progress { display: block; width: 100%; accent-color: var(--accent); }
+.update-restart-hint { margin: 0; }

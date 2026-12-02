@@ -575,6 +575,8 @@
     onHide: () => flush(),
   });
 
+  CTRL.on('update:prepare', flush);
+
   CTRL.registerCommand({
     id: 'notes-open', label: 'Apri le note', icon: IC.note, keywords: 'note notes appunti memo blocco', shortcut: 'Ctrl+Shift+E',
     run: () => {

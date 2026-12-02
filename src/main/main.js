@@ -1021,9 +1021,29 @@ app.whenReady().then(() => {
   loadFeatures();
   createWindow();
   applySettings();
-  const updates = startUpdateChecks({ app, net, dialog, shell, getWindow: () => win, translate: T });
-  ipcMain.handle('updates:status', () => updates.status());
-  ipcMain.handle('updates:check', () => updates.check());
+  const fromMainFrame = (event) => {
+    const contents = win?.webContents;
+    return !!contents && event.sender === contents && event.senderFrame === contents.mainFrame;
+  };
+  const prepareRestart = () => new Promise((resolve) => {
+    const finish = (ready) => {
+      clearTimeout(timer);
+      ipcMain.removeListener('updates:prepared', prepared);
+      resolve(ready);
+    };
+    const prepared = (event) => { if (fromMainFrame(event)) finish(true); };
+    const timer = setTimeout(() => finish(false), 3500);
+    ipcMain.on('updates:prepared', prepared);
+    send('updates:prepare');
+  });
+  const updates = startUpdateChecks({
+    app, net, dialog, shell, getWindow: () => win, translate: T, prepareRestart,
+    onStatus: (status) => send('updates:status', status),
+    isLocked: () => rendererLocked,
+  });
+  ipcMain.handle('updates:status', (event) => fromMainFrame(event) ? updates.status() : null);
+  ipcMain.handle('updates:check', (event) => fromMainFrame(event) ? updates.check() : null);
+  ipcMain.handle('updates:install', (event, version) => fromMainFrame(event) ? updates.install(version) : null);
 
   setInterval(() => sync.poll(), 60 * 1000);
   let lastFocusPoll = 0;
