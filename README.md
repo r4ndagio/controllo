@@ -7,7 +7,7 @@
 **Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
 WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 140+ more, side by side, each in its own private session.
 
-![Version](https://img.shields.io/badge/version-1.3.0-6d5dfc?style=flat)
+![Version](https://img.shields.io/badge/version-1.4.1-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
@@ -162,8 +162,11 @@ start with Windows and Do Not Disturb.
 3. Windows SmartScreen may warn you because the installer isn't code-signed yet: click **More info → Run anyway**.
 
 **Updating:** install the new version over the old one. Your services, sign-ins and settings are kept.
-The installed app checks for stable releases on GitHub at startup and every four hours.
-When an update is available, the app shows a prompt that opens the official release page.
+Starting with version 1.4.1, the installed app checks GitHub at startup and every four hours for a newer stable release
+with a Windows installer. When the main window is in focus, the update prompt lets you open the official release page
+or postpone the reminder until the next launch. If you have version 1.4.0 or earlier, download and install 1.4.1 manually
+to enable these notifications.
+
 **Uninstalling:** *Settings › Apps › Installed apps › CONTROLLO › Uninstall*. Your data stays in `%APPDATA%\CONTROLLO`
 unless you delete that folder.
 
@@ -233,7 +236,7 @@ change it in *Settings › General › Interface language*.
 
 - [ ] macOS version
 - [ ] Signed installer (no more SmartScreen warning)
-- [ ] Automatic updates
+- [ ] Automatic download and installation of updates
 - [ ] Notification rules: VIP contacts and keywords that break through Do Not Disturb
 - [ ] Snooze a service for an hour or until tomorrow
 - [ ] Scheduled focus hours
