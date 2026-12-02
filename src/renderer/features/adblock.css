@@ -3,7 +3,7 @@
 
 .adblock-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 6px; }
 .adblock-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; min-width: 0; }
-.adblock-stat.main { background: linear-gradient(135deg, rgba(109, 93, 252, .14), rgba(109, 93, 252, .04)); border-color: rgba(109, 93, 252, .35); }
+.adblock-stat.main { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent), color-mix(in srgb, var(--accent) 4%, transparent)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .adblock-stat-n { font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
 .adblock-stat.main .adblock-stat-n { color: var(--accent); }
 .adblock-stat-l { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -14,12 +14,12 @@
   background: var(--surface-2); color: var(--text); border: 1.5px solid var(--border); border-radius: 14px;
   padding: 12px 14px; font: inherit; transition: border-color .15s, background .15s;
 }
-.adblock-level:hover { border-color: rgba(109, 93, 252, .5); }
-.adblock-level:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(109, 93, 252, .35); }
-.adblock-level.on { border-color: var(--accent); background: rgba(109, 93, 252, .1); }
+.adblock-level:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.adblock-level:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.adblock-level.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .adblock-level-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
 .adblock-level-icon svg { width: 20px; height: 20px; }
-.adblock-level.on .adblock-level-icon { color: var(--accent); border-color: rgba(109, 93, 252, .4); }
+.adblock-level.on .adblock-level-icon { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .adblock-level-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .adblock-level-title { font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .adblock-level-desc { font-size: 12px; color: var(--muted); line-height: 1.35; }

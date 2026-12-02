@@ -203,6 +203,28 @@
     'Trascina per ridimensionare · doppio clic per centrare': 'Drag to resize · double-click to center',
     'Strumenti': 'Tools', 'Cerca servizi, notifiche, note, comandi…': 'Search services, notifications, notes, commands…',
     'Posta': 'Mail', 'Browser': 'Browser', 'Appunto rapido (da qualsiasi programma)': 'Quick capture (from any program)',
+    // catalogo servizi
+    'Tutti': 'All', 'Ufficio e documenti': 'Office & documents', 'Archiviazione': 'Cloud storage', 'Progetti': 'Projects',
+    'Design': 'Design', 'Marketing e vendite': 'Marketing & sales', 'Assistenza clienti': 'Customer support',
+    'Finanza e negozi': 'Finance & shops', 'Musica e video': 'Music & video', 'Notizie e lettura': 'News & reading',
+    'Google Messaggi': 'Google Messages', 'Google Documenti': 'Google Docs', 'Google Fogli': 'Google Sheets',
+    'Google Presentazioni': 'Google Slides', 'Google Traduttore': 'Google Translate', 'Calendario Outlook': 'Outlook Calendar',
+    'Teams (personale)': 'Teams (personal)', 'Portale Azure': 'Azure Portal',
+    // impostazioni › aspetto
+    'Modalità': 'Mode', 'Chiara, scura o automatica come Windows.': 'Light, dark, or automatic like Windows.', 'Tavolozza': 'Palette',
+    'Colori': 'Colors', 'Pulsanti, selezioni e indicatori.': 'Buttons, selections and indicators.', 'Colore secondario': 'Secondary color',
+    'Usato nei gradienti.': 'Used in gradients.', 'Abbinato automaticamente al colore principale.': 'Automatically matched to the main color.',
+    'Automatico': 'Automatic', 'Come la tavolozza': 'Same as the palette', 'Come le finestre (chiara/scura)': 'Same as windows (light/dark)',
+    'Personalizzato': 'Custom', 'Posizione': 'Position', 'A sinistra': 'Left', 'A destra': 'Right', 'Forma icone': 'Icon shape',
+    'Squircle': 'Squircle', 'Quadrate arrotondate': 'Rounded squares', 'Rotonde': 'Round', 'Testo e dimensioni': 'Text and size',
+    'Carattere': 'Font', 'Predefinito (Segoe UI)': 'Default (Segoe UI)', 'Bahnschrift – moderno': 'Bahnschrift – modern',
+    'Calibri – compatto': 'Calibri – compact', 'Verdana – molto leggibile': 'Verdana – very readable', 'Georgia – con grazie': 'Georgia – serif',
+    'Cascadia – monospazio': 'Cascadia – monospace', 'Dimensione dell\'interfaccia': 'Interface size',
+    'Ingrandisce barre, menu e finestre di CONTROLLO. (non le pagine dei servizi: per quelle usa Ctrl + / Ctrl -).': 'Enlarges CONTROLLO.\'s bars, menus and windows (not the service pages: use Ctrl + / Ctrl - for those).',
+    'Riduci le animazioni': 'Reduce motion', 'Niente transizioni ed effetti di movimento.': 'No transitions or motion effects.',
+    'Ripristinare l\'aspetto predefinito?': 'Restore the default look?', 'Tema, colori, barra laterale e caratteri tornano come all\'inizio.': 'Theme, colors, sidebar and fonts go back to how they were at the start.',
+    'Ripristina': 'Restore', 'Ripristina aspetto predefinito': 'Restore default look',
+    'Grafite': 'Graphite', 'Oceano': 'Ocean', 'Foresta': 'Forest', 'Tramonto': 'Sunset', 'Rosa': 'Rose', 'Artico': 'Arctic', 'Nero assoluto': 'Pure black',
   };
 
   // testi con parti variabili: [espressione, sostituzione]
@@ -227,7 +249,7 @@
     [/^In questa cartella c'è già la configurazione di (.+?)(?: \((.+)\))? con (.+) servizi\.$/, 'This folder already has the configuration of $1 with $3 services.'],
     [/^Ultima sincronizzazione: (.+) · ultimo aggiornamento da (.+)$/, 'Last sync: $1 · last update from $2'], [/^Ultima sincronizzazione: mai$/, 'Last sync: never'],
     [/^Ultima sincronizzazione: (.+)$/, 'Last sync: $1'], [/^Scrittura non riuscita: (.+)$/, 'Write failed: $1'],
-    [/^Zoom (\d+)%$/, 'Zoom $1%'], [/^Errore di avvio: ([\s\S]+)$/, 'Startup error: $1'],
+    [/^Zoom (\d+)%$/, 'Zoom $1%'], [/^Cerca tra (\d+) servizi…$/, 'Search $1 services…'], [/^Errore di avvio: ([\s\S]+)$/, 'Startup error: $1'],
     // processo principale
     [/^Aggiungi "(.+)" al dizionario$/, 'Add "$1" to dictionary'], [/^Cerca "(.+)" sul web$/, 'Search the web for "$1"'],
     [/^Servizio (\d+)$/, 'Service $1'], [/^Area (\d+)$/, 'Workspace $1'], [/^(\d+) messaggi non letti$/, '$1 unread messages'],

@@ -114,6 +114,207 @@
     return close;
   }
 
+  // ---------------------------------------------------------------- firme
+  // Ogni account ha più firme formattate (HTML pulito) e una firma predefinita per i nuovi messaggi e per
+  // risposte/inoltri. Dati in prefs().sigs[idServizio] = { list: [{ id, name, html }], defNew, defReply, dashes }.
+  const SIG_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'BR', 'DIV', 'P', 'SPAN', 'A', 'IMG', 'UL', 'OL', 'LI', 'TABLE', 'TBODY',
+    'THEAD', 'TR', 'TD', 'TH', 'FONT', 'HR', 'SMALL', 'SUB', 'SUP', 'CENTER', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE']);
+  const SIG_DROP = 'script, style, iframe, frame, object, embed, link, meta, base, form, input, button, select, textarea, svg, math, template, noscript, title';
+  const SIG_STYLE = /^(color|background-color|font-(family|size|weight|style)|text-(align|decoration(-line)?|transform)|line-height|letter-spacing|(padding|margin)(-(top|right|bottom|left))?|width|height|max-width|max-height|vertical-align|border(-(top|right|bottom|left))?(-(width|style|color))?|border-(collapse|radius)|white-space|display)$/;
+  const SIG_ATTRS = { A: ['href', 'title'], IMG: ['src', 'alt', 'width', 'height'], FONT: ['color', 'face', 'size'], TD: ['colspan', 'rowspan', 'align', 'valign', 'width'],
+    TH: ['colspan', 'rowspan', 'align', 'valign', 'width'], TABLE: ['cellpadding', 'cellspacing', 'border', 'width'], DIV: ['align'], P: ['align'] };
+  const SIG_IMG_MAX = 400 * 1024;
+  const okHref = (v) => /^(https?:|mailto:|tel:)/i.test(v.replace(/[\s\u0000-\u001f]+/g, ''));
+  const okImg = (v) => /^https:\/\//i.test(v) || (/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(v) && v.length <= SIG_IMG_MAX * 1.4);
+
+  /** HTML di una firma ridotto a tag e stili innocui (anche da ciò che si incolla da Outlook, Gmail o Word) */
+  function cleanSigHtml(html) {
+    const doc = new DOMParser().parseFromString(`<div id="r">${String(html || '')}</div>`, 'text/html');
+    const root = doc.getElementById('r');
+    if (!root) return '';
+    root.querySelectorAll(SIG_DROP).forEach((n) => n.remove());
+    const walk = (node) => {
+      for (const ch of [...node.childNodes]) {
+        if (ch.nodeType === 8) { ch.remove(); continue; } // commenti (anche quelli condizionali di Word)
+        if (ch.nodeType !== 1) continue;
+        walk(ch);
+        if (!SIG_TAGS.has(ch.tagName)) { ch.replaceWith(...ch.childNodes); continue; }
+        const keep = SIG_ATTRS[ch.tagName] || [];
+        for (const at of [...ch.attributes]) {
+          const name = at.name.toLowerCase();
+          if (name === 'style') {
+            const kept = [];
+            for (let i = 0; i < ch.style.length; i += 1) {
+              const p = ch.style[i];
+              const v = ch.style.getPropertyValue(p);
+              if (SIG_STYLE.test(p) && !/url\(|expression|javascript:/i.test(v)) kept.push(`${p}:${v}`);
+            }
+            if (kept.length) ch.setAttribute('style', kept.join(';')); else ch.removeAttribute('style');
+            continue;
+          }
+          if (!keep.includes(name)) { ch.removeAttribute(at.name); continue; }
+          if (name === 'href' && !okHref(at.value)) ch.removeAttribute(at.name);
+          if (name === 'src' && !okImg(at.value.trim())) ch.remove();
+        }
+        if (ch.tagName === 'IMG' && !ch.getAttribute('src')) ch.remove();
+      }
+    };
+    walk(root);
+    return root.innerHTML.trim().slice(0, 600 * 1024);
+  }
+  const escHtml = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const textToSigHtml = (t) => String(t || '').replace(/\r\n/g, '\n').split('\n').map((l) => `<div>${l ? escHtml(l) : '<br>'}</div>`).join('');
+  const sigId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  function sigState(accountId) {
+    const st = (prefs().sigs || {})[accountId];
+    if (st && Array.isArray(st.list)) return st;
+    // firma in testo semplice delle versioni precedenti
+    const old = (prefs().signatures || {})[accountId];
+    if (!old) return { list: [], defNew: '', defReply: '', dashes: false };
+    return { list: [{ id: 's1', name: 'Firma', html: textToSigHtml(old) }], defNew: 's1', defReply: 's1', dashes: true };
+  }
+  const saveSigState = (accountId, st) => CTRL.store.update('mail', (o) => ({ ...(o || {}), sigs: { ...((o && o.sigs) || {}), [accountId]: st } }), {});
+
+  /** blocco della firma da inserire nell'editor (vuoto se nessuna firma) */
+  function sigBlock(st, sid) {
+    const sig = st.list.find((x) => x.id === sid);
+    const el = h('div', { class: 'ctrl-sig', 'data-sig': sig ? sig.id : '' });
+    if (!sig) return el;
+    el.innerHTML = `${st.dashes ? '<div>-- </div>' : ''}${cleanSigHtml(sig.html)}`;
+    return el;
+  }
+
+  /** immagine scelta dal PC → data URL ridimensionato (al massimo 480 px di larghezza) */
+  function readSigImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) { reject(new Error('Formato non supportato')); return; }
+      const rd = new FileReader();
+      rd.onerror = () => reject(new Error('Lettura non riuscita'));
+      rd.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Immagine non valida'));
+        img.onload = () => {
+          const w = Math.min(480, img.naturalWidth || 480);
+          const hgt = Math.round((img.naturalHeight || w) * (w / (img.naturalWidth || w)));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = hgt;
+          c.getContext('2d').drawImage(img, 0, 0, w, hgt);
+          const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+          const url = c.toDataURL(type, 0.9);
+          if (url.length > SIG_IMG_MAX * 1.37) { reject(new Error('Immagine troppo grande anche dopo il ridimensionamento')); return; }
+          resolve({ url, w: Math.min(w, 240) });
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    });
+  }
+
+  /** editor delle firme di un account */
+  function openSignatures(accountId, { onSaved, select } = {}) {
+    const st = JSON.parse(JSON.stringify(sigState(accountId)));
+    if (!st.list.length) st.list.push({ id: sigId(), name: tr('Firma'), html: '' });
+    let cur = st.list.find((x) => x.id === select) || st.list[0];
+    const tabs = h('div', { class: 'mail-sig-tabs' });
+    const name = h('input', { type: 'text', maxlength: '60', placeholder: 'Nome della firma (es. Lavoro)', oninput: () => { cur.name = name.value; renderTabs(); } });
+    const editor = h('div', { class: 'mail-sig-editor', contenteditable: 'true', spellcheck: 'true', 'data-no-i18n': '' });
+    const defs = h('div', { class: 'mail-sig-defs' });
+    const syncCur = () => { cur.html = cleanSigHtml(editor.innerHTML); };
+    const load = () => { name.value = cur.name; editor.innerHTML = cleanSigHtml(cur.html); renderTabs(); renderDefs(); };
+    function renderTabs() {
+      fill(tabs, st.list.map((s) => h('button', { type: 'button', class: `chip${s === cur ? ' on' : ''}`, 'data-no-i18n': '', onclick: () => { syncCur(); cur = s; load(); } }, s.name || tr('Senza nome'))),
+        h('button', { type: 'button', class: 'chip', onclick: () => { syncCur(); cur = { id: sigId(), name: '', html: '' }; st.list.push(cur); load(); name.focus(); } }, h('span', { html: ICON.plus }), 'Nuova firma'));
+    }
+    function renderDefs() {
+      const opts = (v) => [h('option', { value: '', selected: !v }, 'Nessuna firma'), ...st.list.map((s) => h('option', { value: s.id, selected: v === s.id, 'data-no-i18n': '' }, s.name || tr('Senza nome')))];
+      fill(defs,
+        h('div', { class: 'field' }, h('label', {}, 'Nuovi messaggi'), h('select', { onchange: (e) => { st.defNew = e.target.value; } }, opts(st.defNew))),
+        h('div', { class: 'field' }, h('label', {}, 'Risposte e inoltri'), h('select', { onchange: (e) => { st.defReply = e.target.value; } }, opts(st.defReply))),
+        h('label', { class: 'mail-check' }, h('input', { type: 'checkbox', checked: !!st.dashes, onchange: (e) => { st.dashes = e.target.checked; } }), h('span', {}, 'Separatore «-- » prima della firma')));
+    }
+
+    // barra di formattazione
+    let saved = null;
+    const saveSel = () => { const s = getSelection(); saved = s.rangeCount && editor.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null; };
+    const restoreSel = () => { editor.focus(); if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
+    const exec = (c, v = null) => { restoreSel(); document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v); saveSel(); };
+    const btn = (title, html, run) => h('button', { type: 'button', class: 'icon-btn', title, html, onmousedown: (e) => { e.preventDefault(); saveSel(); }, onclick: run });
+    const U = P('<path d="M6 4v6a6 6 0 0 0 12 0V4M4 20h16"/>');
+    const color = h('input', { type: 'color', value: '#1f2937', title: 'Colore del testo', onmousedown: saveSel, onchange: (e) => exec('foreColor', e.target.value) });
+    const size = h('select', { title: 'Dimensione', onmousedown: saveSel, onchange: (e) => { if (e.target.value) exec('fontSize', e.target.value); e.target.value = ''; } },
+      [['', 'Dimensione'], ['1', 'Molto piccolo'], ['2', 'Piccolo'], ['3', 'Normale'], ['4', 'Grande'], ['5', 'Molto grande']].map(([v, l]) => h('option', { value: v }, l)));
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const { url, w } = await readSigImage(f);
+        exec('insertHTML', `<img src="${url}" width="${w}" alt="">`);
+      } catch (err) { toast(err.message, { error: true }); }
+    } });
+    const bar = h('div', { class: 'mail-fmt mail-sig-bar' },
+      btn('Grassetto', MI.bold, () => exec('bold')), btn('Corsivo', MI.italic, () => exec('italic')), btn('Sottolineato', U, () => exec('underline')),
+      color, size,
+      btn('Link', MI.link, async () => {
+        const url = await promptDialog('Inserisci link', 'Indirizzo (https://…, mailto:…, tel:…)', 'https://');
+        if (!url || !okHref(url.trim())) { if (url) toast('Indirizzo non valido', { error: true }); return; }
+        restoreSel();
+        if (getSelection().isCollapsed) exec('insertHTML', `<a href="${escHtml(url.trim())}">${escHtml(url.trim().replace(/^(mailto|tel):/i, ''))}</a>`);
+        else exec('createLink', url.trim());
+      }),
+      btn('Logo o immagine dal PC', MI.image, () => fileIn.click()),
+      btn('Immagine da un indirizzo web', P('<path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><path d="m16 5 3-3 3 3M19 2v8"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'), async () => {
+        const url = await promptDialog('Immagine da internet', 'Indirizzo dell\'immagine (https://…)', 'https://');
+        if (!url) return;
+        if (!/^https:\/\/\S+$/i.test(url.trim())) { toast('Serve un indirizzo https://', { error: true }); return; }
+        exec('insertHTML', `<img src="${escHtml(url.trim())}" alt="" style="max-width:240px">`);
+      }),
+      btn('Rimuovi formattazione', P('<path d="M4 7V4h16v3M5 20h6M13 4 8 20M15 15l5 5M20 15l-5 5"/>'), () => exec('removeFormat')),
+      fileIn);
+    editor.addEventListener('paste', (e) => {
+      // si può incollare una firma già pronta (da Outlook, Gmail, Word…): resta solo l'HTML innocuo
+      e.preventDefault();
+      const html = e.clipboardData.getData('text/html');
+      const clean = html ? cleanSigHtml(html.replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/gi, '')) : textToSigHtml(e.clipboardData.getData('text/plain'));
+      document.execCommand('insertHTML', false, clean);
+    });
+    editor.addEventListener('drop', (e) => e.preventDefault());
+    editor.addEventListener('keyup', saveSel);
+    editor.addEventListener('mouseup', saveSel);
+
+    const del = h('button', { class: 'btn danger', onclick: async () => {
+      if (!(await confirmDialog('Eliminare questa firma?', cur.name || '', 'Elimina', true))) return;
+      st.list = st.list.filter((x) => x !== cur);
+      if (st.defNew === cur.id) st.defNew = '';
+      if (st.defReply === cur.id) st.defReply = '';
+      if (!st.list.length) st.list.push({ id: sigId(), name: tr('Firma'), html: '' });
+      cur = st.list[0];
+      load();
+    } }, 'Elimina');
+    let close;
+    const save = () => {
+      syncCur();
+      st.list = st.list.filter((s) => s.html || s === cur || s.name).map((s) => ({ id: s.id, name: (s.name || '').trim().slice(0, 60) || tr('Firma'), html: s.html }));
+      // una firma appena creata diventa predefinita se non ce n'è nessuna
+      const first = st.list.find((s) => s.html);
+      if (first && !st.list.some((s) => s.id === st.defNew) && !(prefs().sigs || {})[accountId]) { st.defNew = first.id; st.defReply = first.id; }
+      saveSigState(accountId, st);
+      close();
+      toast('Firme salvate');
+      if (onSaved) onSaved(st);
+    };
+    close = openModal({
+      title: 'Firme', size: 'md',
+      body: [h('p', { class: 'hint' }, 'Formatta il testo, aggiungi link e il logo, oppure incolla una firma già pronta da Outlook, Gmail o Word.'),
+        tabs, h('div', { class: 'field' }, h('label', {}, 'Nome'), name), bar, editor,
+        h('div', { class: 'section-title' }, 'Firma predefinita'), defs],
+      footer: [del, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => close() }, 'Annulla'), h('button', { class: 'btn primary', onclick: save }, 'Salva')],
+    });
+    load();
+    setTimeout(() => editor.focus(), 50);
+  }
+
   // ---------------------------------------------------------------- HTML della mail (sandbox)
   const REMOTE_RE = /url\(\s*['"]?\s*(https?:)?\/\//i;
   /**
@@ -590,7 +791,7 @@
         popMenu(anchor, [
           { label: 'Modifica nome', icon: ICON.edit, run: () => renameAccount() },
           { label: 'Accedi di nuovo', icon: ICON.refresh, run: () => signInAgain() },
-          { label: 'Firma…', icon: MI.compose, run: () => editSignature() },
+          { label: 'Firme…', icon: MI.compose, run: () => editSignature() },
           { label: 'Aggiorna cartelle', icon: ICON.refresh, run: () => inv('folders', id) },
           '-',
           { label: 'Rimuovi account', icon: ICON.trash, danger: true, run: () => removeAccount() },
@@ -600,7 +801,7 @@
       popMenu(anchor, [
         { label: 'Modifica account', icon: ICON.edit, run: () => editAccount() },
         { label: 'Cambia password', icon: ICON.lock, run: () => changePassword() },
-        { label: 'Firma…', icon: MI.compose, run: () => editSignature() },
+        { label: 'Firme…', icon: MI.compose, run: () => editSignature() },
         { label: 'Aggiorna cartelle', icon: ICON.refresh, run: () => inv('folders', id) },
         '-',
         { label: 'Rimuovi account', icon: ICON.trash, danger: true, run: () => removeAccount() },
@@ -653,17 +854,8 @@
       setTimeout(() => pw.focus(), 50);
     }
 
-    function editSignature() {
-      const sigs = prefs().signatures || {};
-      const ta = h('textarea', { class: 'mail-sig-input', rows: '6', placeholder: 'Mario Rossi\nUfficio acquisti – 333 1234567', value: sigs[id] || '' });
-      let close;
-      close = openModal({
-        title: 'Firma', size: 'sm',
-        body: [h('p', { class: 'hint' }, 'Aggiunta in fondo ai nuovi messaggi di questo account. Lascia vuoto per non usare la firma.'), ta],
-        footer: [h('button', { class: 'btn', onclick: () => close() }, 'Annulla'),
-          h('button', { class: 'btn primary', onclick: () => { setPref('signatures', { ...(prefs().signatures || {}), [id]: ta.value.slice(0, 4000) }); close(); toast('Firma salvata'); } }, 'Salva')],
-      });
-      setTimeout(() => ta.focus(), 50);
+    function editSignature(opts) {
+      openSignatures(id, opts);
     }
 
     async function removeAccount() {
@@ -1280,7 +1472,8 @@
     function composer(opts) {
       const prev = opts.mode === 'restore' ? opts.draft : null;
       const o = prev ? prev.opts : opts;
-      const sig = (prefs().signatures || {})[id] || '';
+      let sigs = sigState(id);
+      const initialSig = prev || o.mode === 'draft' ? '' : (['reply', 'forward'].includes(o.mode) ? sigs.defReply : sigs.defNew);
       let plain = prev ? !!prev.plain : !!prefs().plainText;
       let dirty = !!prev;
       let sending = false;
@@ -1301,6 +1494,7 @@
 
       // contenuto iniziale
       const lines = (t) => String(t || '').replace(/\r\n/g, '\n').split('\n');
+      let quoteStart = null; // riga vuota prima della citazione: la firma va sopra
       function fillEditor() {
         fill(editor, );
         const para = (t) => h('div', {}, t ? t : h('br'));
@@ -1310,9 +1504,10 @@
         }
         if (o.text) for (const l of lines(o.text)) editor.append(para(l));
         else editor.append(...(o.quote ? [para('')] : [para(''), para('')]));
-        if (sig && o.mode !== 'draft') { editor.append(para('--')); for (const l of lines(sig)) editor.append(para(l)); }
+        if (o.mode !== 'draft') editor.append(sigBlock(sigs, initialSig));
         if (o.quoteHead || o.forwardHead) {
-          editor.append(para(''));
+          quoteStart = para('');
+          editor.append(quoteStart);
           if (o.forwardHead) for (const l of lines(o.forwardHead)) editor.append(para(l));
           else editor.append(para(o.quoteHead));
           const q = h('blockquote', { style: 'margin:0 0 0 .8ex;border-left:2px solid #c9ccd6;padding-left:1ex' });
@@ -1381,6 +1576,26 @@
           applyMode();
         },
       }), h('span', {}, 'Testo semplice'));
+      // firma: si cambia o si toglie anche mentre si scrive
+      const currentSig = () => { const b = editor.querySelector('.ctrl-sig'); return b ? b.dataset.sig || '' : ''; };
+      function setSignature(sid) {
+        if (plain) { toast('Per cambiare la firma disattiva «Testo semplice»', { error: true }); return; }
+        const blk = sigBlock(sigs, sid);
+        const old = editor.querySelector('.ctrl-sig');
+        if (old) old.replaceWith(blk);
+        else if (quoteStart && editor.contains(quoteStart)) quoteStart.before(blk);
+        else editor.append(blk);
+        markDirty();
+      }
+      const sigBtn = h('button', { class: 'btn', title: 'Firma', onclick: (e) => {
+        const cur = currentSig();
+        popMenu(e.currentTarget, [
+          ...sigs.list.map((s) => ({ label: s.name, raw: true, icon: s.id === cur ? MI.check : P(''), run: () => setSignature(s.id) })),
+          { label: 'Nessuna firma', icon: cur ? P('') : MI.check, run: () => setSignature('') },
+          '-',
+          { label: 'Gestisci firme…', icon: ICON.edit, run: () => openSignatures(id, { select: cur, onSaved: (st) => { sigs = st; if (currentSig()) setSignature(currentSig()); } }) },
+        ]);
+      } }, h('span', { html: MI.compose }), 'Firma');
       const bodyWrap = h('div', { class: 'mail-editor-wrap' }, editor, area);
       function applyMode() {
         editor.hidden = plain;
@@ -1512,7 +1727,7 @@
           bodyWrap, attBox, err),
         h('div', { class: 'mail-compose-foot' }, sendBtn,
           h('button', { class: 'btn', onclick: pickFiles }, h('span', { html: MI.clip }), 'Allega'),
-          fmt, h('span', { class: 'spacer' }), plainToggle,
+          sigBtn, fmt, h('span', { class: 'spacer' }), plainToggle,
           h('button', { class: 'btn', onclick: () => saveDraft(false) }, 'Salva bozza')));
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
@@ -1652,7 +1867,21 @@
     'Nuova password': 'New password', 'Verifica…': 'Checking…', 'Password aggiornata': 'Password updated',
     'La nuova password viene verificata con il server prima di essere salvata. Per Gmail, iCloud e Yahoo usa una password per le app.': 'The new password is checked with the server before being saved. For Gmail, iCloud and Yahoo use an app password.',
     'Aggiunta in fondo ai nuovi messaggi di questo account. Lascia vuoto per non usare la firma.': 'Added at the end of new messages from this account. Leave empty for no signature.',
-    'Firma salvata': 'Signature saved', 'Bozza non inviata': 'Unsent draft', 'Riprendi': 'Resume', 'Scarta': 'Discard',
+    'Firma salvata': 'Signature saved', 'Firme…': 'Signatures…', 'Firme': 'Signatures', 'Firme salvate': 'Signatures saved',
+    'Nome della firma (es. Lavoro)': 'Signature name (e.g. Work)', 'Senza nome': 'Untitled', 'Nuova firma': 'New signature',
+    'Nessuna firma': 'No signature', 'Nuovi messaggi': 'New messages', 'Risposte e inoltri': 'Replies and forwards',
+    'Separatore «-- » prima della firma': 'Add “-- ” separator before the signature', 'Colore del testo': 'Text color',
+    'Dimensione': 'Size', 'Molto piccolo': 'Very small', 'Piccolo': 'Small', 'Normale': 'Normal', 'Grande': 'Large', 'Molto grande': 'Very large',
+    'Indirizzo (https://…, mailto:…, tel:…)': 'Address (https://…, mailto:…, tel:…)', 'Logo o immagine dal PC': 'Logo or image from this PC',
+    'Immagine da un indirizzo web': 'Image from a web address', 'Immagine da internet': 'Image from the web',
+    'Indirizzo dell\'immagine (https://…)': 'Image address (https://…)', 'Serve un indirizzo https://': 'An https:// address is required',
+    'Rimuovi formattazione': 'Clear formatting', 'Sottolineato': 'Underline', 'Eliminare questa firma?': 'Delete this signature?',
+    'Formatta il testo, aggiungi link e il logo, oppure incolla una firma già pronta da Outlook, Gmail o Word.': 'Format the text, add links and your logo, or paste a ready-made signature from Outlook, Gmail or Word.',
+    'Firma predefinita': 'Default signature', 'Gestisci firme…': 'Manage signatures…',
+    'Per cambiare la firma disattiva «Testo semplice»': 'To change the signature, turn off “Plain text”',
+    'Formato non supportato': 'Unsupported format', 'Lettura non riuscita': 'Could not read the file', 'Immagine non valida': 'Invalid image',
+    'Immagine troppo grande anche dopo il ridimensionamento': 'Image too large even after resizing',
+    'Bozza non inviata': 'Unsent draft', 'Riprendi': 'Resume', 'Scarta': 'Discard',
     'Connessione al server…': 'Connecting to the server…', 'Nuovo tentativo in corso…': 'Retrying…', 'Non connesso al server di posta.': 'Not connected to the mail server.',
     // configurazione
     'Collega la tua email': 'Connect your email', 'nome@esempio.it': 'name@example.com', 'Il tuo provider': 'Your provider', 'Indirizzo email': 'Email address', 'Password per le app': 'App password',

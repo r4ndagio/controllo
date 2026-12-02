@@ -9,7 +9,7 @@
 .accounts-row { gap: 12px; }
 .accounts-row .tr-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .accounts-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.accounts-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: rgba(109, 93, 252, .12); color: var(--accent); }
+.accounts-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .accounts-tag.warn { background: rgba(245, 158, 11, .16); color: #b45309; }
 .accounts-tag svg { width: 12px; height: 12px; }
 [data-theme=dark] .accounts-tag.warn { color: #fbbf24; }

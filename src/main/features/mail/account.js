@@ -55,17 +55,42 @@ function smtpOptions(cfg, pass, extra = {}) {
 }
 
 /** compone il messaggio MIME (Buffer) e la busta SMTP */
+/**
+ * Immagini incorporate come data URL (es. il logo della firma) → allegati in linea con cid:, che tutti i
+ * programmi di posta mostrano (molti invece scartano i data URL).
+ */
+function inlineDataImages(html) {
+  const inline = [];
+  if (!html) return { html, inline };
+  const crypto = require('crypto');
+  const seen = new Map();
+  const out = html.replace(/(<img\b[^>]*?\bsrc\s*=\s*)(["'])(data:image\/(png|jpe?g|gif|webp);base64,([a-z0-9+/=\s]+))\2/gi, (m, pre, q, _url, ext, b64) => {
+    if (inline.length >= 20) return m;
+    const data = b64.replace(/\s+/g, '');
+    let cid = seen.get(data);
+    if (!cid) {
+      cid = `${crypto.randomBytes(8).toString('hex')}@controllo`;
+      seen.set(data, cid);
+      const type = `image/${ext.toLowerCase() === 'jpg' ? 'jpeg' : ext.toLowerCase()}`;
+      inline.push({ cid, filename: `image${inline.length + 1}.${ext.toLowerCase() === 'jpeg' ? 'jpg' : ext.toLowerCase()}`, content: Buffer.from(data, 'base64'), contentType: type, contentDisposition: 'inline' });
+    }
+    return `${pre}${q}cid:${cid}${q}`;
+  });
+  return { html: out, inline };
+}
+
 function compose(cfg, msg) {
   const MailComposer = require('nodemailer/lib/mail-composer');
+  const { html, inline } = inlineDataImages(msg.html || '');
   const node = new MailComposer({
     from: { name: cfg.name || '', address: cfg.email },
     to: msg.to, cc: msg.cc, bcc: msg.bcc,
     subject: msg.subject,
     text: msg.text,
-    html: msg.html || undefined,
+    html: html || undefined,
     inReplyTo: msg.inReplyTo || undefined,
     references: msg.references || undefined,
-    attachments: msg.attachments || [],
+    attachments: [...(msg.attachments || []), ...inline],
   }).compile();
   // la busta comprende anche i Ccn, che non finiscono nelle intestazioni
   node.keepBcc = !!msg.keepBcc;

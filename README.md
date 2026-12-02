@@ -5,7 +5,7 @@
 # CONTROLLO.
 
 **Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
-WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 25+ more, side by side, each in its own private session.
+WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 140+ more, side by side, each in its own private session.
 
 ![Version](https://img.shields.io/badge/version-1.3.0-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
@@ -40,7 +40,7 @@ account to create, no subscription and no telemetry.
 - 🤖 **AI assistant** with your API key (Claude, OpenAI, Gemini, Grok) or your existing subscription (Claude Code, Codex, Gemini CLI).
 - 📝 **Notes, quick capture from any app, clipboard history and Focus/Pomodoro**, all one shortcut away; **universal search** with Ctrl+K.
 - 🪟 **Split view** for two services side by side, and **separate windows** for any service.
-- 🧩 **30+ services ready to go**, plus any website you want and self-hosted servers (Mattermost, Rocket.Chat, Nextcloud, Jira…).
+- 🧩 **140+ services ready to go**, plus any website you want and self-hosted servers (Mattermost, Rocket.Chat, Nextcloud, Jira…).
 - 👥 **True multi-account**: every service has its own sandboxed session.
 - 🔔 **Native notifications** with the service's own logo, and a **Notification Center** that keeps them all, even the ones you missed in Do Not Disturb.
 - 🎨 **Beautiful, sharp icons** in six styles and any color, or upload your own.
@@ -52,7 +52,7 @@ account to create, no subscription and no telemetry.
 
 ### Services and accounts
 
-- **Catalog** of 30+ services grouped by category (messaging, email, work, productivity, social, development, AI), with search.
+- **Catalog** of 140+ services in 18 categories (messaging, email, meetings, productivity, office, cloud storage, projects, AI, social, design, development, marketing, customer support, finance, media, news, tools), with search and category filters.
 - **Custom websites**: add any address as a service; self-hosted apps ask for your own server URL.
 - **Isolated sessions**: cookies and storage are separate for every service you add, and persist across restarts.
 - **Per-service settings**: name, address, icon and color, zoom, mute audio, forced dark theme, custom CSS, proxy.
@@ -82,7 +82,7 @@ account to create, no subscription and no telemetry.
 
 ### Mail
 
-- A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, signatures, push for new mail with IMAP IDLE.
+- A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, formatted signatures (several per account, with links and logo, default for new mail and for replies, switchable while writing), push for new mail with IMAP IDLE.
 - **Sign in with Google** through your browser: no passwords, no app passwords. Your Google calendars can be picked directly too (*Settings › Account e accessi*).
 - Presets for Gmail, iCloud, Yahoo, Libero, Virgilio, Aruba and any custom server (app passwords). HTML mail is shown in a sandbox with **remote images blocked** until you allow them. Passwords are encrypted on your PC and never reach the interface.
 
@@ -137,7 +137,7 @@ start with Windows and Do Not Disturb.
 ### Everything else
 
 - Start with Windows (minimized to the tray), close or minimize to the tray.
-- Light, dark or system theme, accent color, three icon sizes, optional service names in the sidebar.
+- Light, dark or system theme, 8 color palettes (including pure black), main and secondary accent colors, sidebar color and position (left/right), icon size and shape, optional service names, font choice, interface size (90–160%), reduced motion.
 - Hardware acceleration switch, developer tools for each service.
 
 ## Supported services

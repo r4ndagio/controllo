@@ -35,7 +35,7 @@
 }
 .notes-item::before { content: ""; position: absolute; left: 4px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--c); }
 .notes-item:hover, .notes-item:focus-visible { background: var(--surface-2); }
-.notes-item.active { background: rgba(109, 93, 252, .12); }
+.notes-item.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .notes-c-red { --c: var(--notes-red, #ef4444); }
 .notes-c-orange { --c: var(--notes-orange, #f97316); }
 .notes-c-yellow { --c: var(--notes-yellow, #eab308); }

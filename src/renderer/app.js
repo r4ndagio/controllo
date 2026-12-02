@@ -285,12 +285,108 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   }
 
   // ================================================================ appearance
+  // Tavolozze: superfici per il tema chiaro e scuro, barra laterale e colori principali suggeriti
+  const PALETTES = [
+    { id: 'default', name: 'CONTROLLO.', accent: '#6d5dfc', accent2: '#a855f7' },
+    { id: 'graphite', name: 'Grafite', accent: '#3b82f6', accent2: '#6366f1', side: ['#18181b', '#0c0c0e'],
+      light: ['#f3f4f6', '#ffffff', '#eef0f3', '#e3e5e9', '#111827', '#6b7280'], dark: ['#111214', '#1a1b1e', '#232428', '#2e3035', '#ececef', '#9a9ca5'] },
+    { id: 'ocean', name: 'Oceano', accent: '#0ea5e9', accent2: '#2563eb', side: ['#0b2236', '#07131e'],
+      light: ['#eef5fb', '#ffffff', '#e6f0f8', '#d5e3f0', '#0f1e2e', '#5b6f84'], dark: ['#0d1620', '#13202d', '#1a2a3a', '#24384b', '#e3eef8', '#8ea4b8'] },
+    { id: 'forest', name: 'Foresta', accent: '#10b981', accent2: '#65a30d', side: ['#10261a', '#08130d'],
+      light: ['#f1f6f2', '#ffffff', '#e8f0ea', '#d6e4d9', '#132018', '#5c7062'], dark: ['#0f1612', '#16201a', '#1d2a22', '#28392e', '#e4efe7', '#8fa596'] },
+    { id: 'sunset', name: 'Tramonto', accent: '#f97316', accent2: '#e11d48', side: ['#2a1611', '#140a08'],
+      light: ['#fbf4ef', '#ffffff', '#f5eae2', '#ecdccf', '#2a1a12', '#7c6458'], dark: ['#1a1210', '#231916', '#2d211d', '#3d2c26', '#f5e9e3', '#b39a8f'] },
+    { id: 'rose', name: 'Rosa', accent: '#ec4899', accent2: '#a855f7', side: ['#2b1222', '#150810'],
+      light: ['#fbf2f6', '#ffffff', '#f5e7ee', '#edd5e1', '#2a1220', '#7d5d6d'], dark: ['#1a1016', '#23161e', '#2d1d27', '#3e2936', '#f6e6ef', '#b596a6'] },
+    { id: 'arctic', name: 'Artico', accent: '#5e81ac', accent2: '#88c0d0', side: ['#2e3440', '#242933'],
+      light: ['#eceff4', '#ffffff', '#e5e9f0', '#d8dee9', '#2e3440', '#5e6a7f'], dark: ['#2e3440', '#3b4252', '#434c5e', '#4c566a', '#eceff4', '#a3adc2'] },
+    { id: 'oled', name: 'Nero assoluto', accent: '#6d5dfc', accent2: '#a855f7', side: ['#15161d', '#000000'],
+      dark: ['#000000', '#0b0b0d', '#141417', '#222227', '#ededf0', '#8d8f99'] },
+  ];
+  const FONTS = [
+    ['system', 'Predefinito (Segoe UI)', null],
+    ['bahnschrift', 'Bahnschrift – moderno', '"Bahnschrift", "Segoe UI", sans-serif'],
+    ['calibri', 'Calibri – compatto', '"Calibri", "Segoe UI", sans-serif'],
+    ['verdana', 'Verdana – molto leggibile', '"Verdana", "Segoe UI", sans-serif'],
+    ['georgia', 'Georgia – con grazie', '"Georgia", "Times New Roman", serif'],
+    ['mono', 'Cascadia – monospazio', '"Cascadia Code", "Consolas", monospace'],
+  ];
+  const paletteOf = (id) => PALETTES.find((p) => p.id === id) || PALETTES[0];
+  const isHex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+
+  function hexToHsl(hex) {
+    let [r, g, b] = rgbOf(hex).map((v) => v / 255);
+    const max = Math.max(r, g, b); const min = Math.min(r, g, b);
+    let hh = 0; let ss = 0; const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      ss = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      hh = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      hh *= 60;
+    }
+    return [hh, ss, l];
+  }
+  function hslToHex(hh, ss, l) {
+    const k = (n) => (n + hh / 30) % 12;
+    const a = ss * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return hexOf([f(0) * 255, f(8) * 255, f(4) * 255]);
+  }
+  /** secondo colore abbinato al principale (per i gradienti), se non scelto a mano */
+  function autoAccent2(accent) {
+    const p = PALETTES.find((x) => x.accent.toLowerCase() === accent.toLowerCase());
+    if (p) return p.accent2;
+    const [hh, ss, l] = hexToHsl(accent);
+    return hslToHex((hh + 32) % 360, ss, Math.min(0.75, l + 0.04));
+  }
+
+  function themeCss(s) {
+    const pal = paletteOf(s.palette);
+    const vars = (arr) => (arr ? `--bg:${arr[0]};--surface:${arr[1]};--surface-2:${arr[2]};--border:${arr[3]};--text:${arr[4]};--muted:${arr[5]};` : '');
+    let css = '';
+    if (pal.light) css += `:root:not([data-theme="dark"]){${vars(pal.light)}}`;
+    if (pal.dark) {
+      const d = `${vars(pal.dark)}`;
+      css += `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${d}}}:root[data-theme="dark"]{${d}}`;
+    }
+    // barra laterale: colore della tavolozza, del tema (chiara) o scelto a mano
+    const sideVars = (bg) => {
+      const light = luminance(bg) > 0.55;
+      return `--side-bg:${bg};--side-text:${light ? '#3c4050' : '#c8cad6'};--side-strong:${light ? '#11131a' : '#ffffff'};`
+        + `--side-hover:${light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.07)'};--side-hover-2:${light ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.13)'};`
+        + `--side-line:${light ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.04)'};--side-dash:${light ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.18)'};`;
+    };
+    if (s.sidebarColor === 'theme') {
+      css += ':root{--side-bg:var(--surface);--side-text:var(--muted);--side-strong:var(--text);'
+        + '--side-hover:color-mix(in srgb,var(--text) 7%,transparent);--side-hover-2:color-mix(in srgb,var(--text) 11%,transparent);'
+        + '--side-line:var(--border);--side-dash:color-mix(in srgb,var(--text) 22%,transparent);}';
+    } else if (isHex(s.sidebarColor)) {
+      css += `:root{${sideVars(s.sidebarColor)}}`;
+    } else if (pal.side) {
+      css += `:root{${sideVars(pal.side[0])}}`;
+      css += `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${sideVars(pal.side[1])}}}:root[data-theme="dark"]{${sideVars(pal.side[1])}}`;
+    }
+    const font = FONTS.find((f) => f[0] === s.font);
+    if (font && font[2]) css += `:root{--font:${font[2]};}`;
+    return css;
+  }
+
   function applyAppearance() {
     const s = S.settings;
     const root = document.documentElement;
     if (s.theme === 'light' || s.theme === 'dark') root.dataset.theme = s.theme;
     else delete root.dataset.theme;
-    root.style.setProperty('--accent', s.accent || '#6d5dfc');
+    const accent = isHex(s.accent) ? s.accent : '#6d5dfc';
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-2', isHex(s.accent2) ? s.accent2 : autoAccent2(accent));
+    let style = document.getElementById('ctrl-theme');
+    if (!style) { style = document.createElement('style'); style.id = 'ctrl-theme'; document.head.append(style); }
+    const css = themeCss(s);
+    if (style.textContent !== css) style.textContent = css;
+    document.body.classList.toggle('side-right', s.sidebarPosition === 'right');
+    document.body.classList.toggle('icons-circle', s.iconShape === 'circle');
+    document.body.classList.toggle('icons-rounded', s.iconShape === 'rounded');
+    document.body.classList.toggle('reduce-motion', !!s.reduceMotion);
     document.body.classList.toggle('icons-small', s.iconSize === 'small');
     document.body.classList.toggle('icons-large', s.iconSize === 'large');
     document.body.classList.toggle('show-labels', !!s.showLabels);
@@ -972,13 +1068,31 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   function openAddService() {
     if (locked) return;
     const results = h('div');
-    const search = h('input', { type: 'search', placeholder: 'Cerca tra i servizi…', autofocus: true });
+    const search = h('input', { type: 'search', placeholder: `Cerca tra ${RECIPES.length} servizi…`, autofocus: true });
+    const chips = h('div', { class: 'catalog-chips' });
     let close;
+    let catFilter = null;
     const pick = (rec) => { close(); openServiceEditor(null, rec); };
+    const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const order = window.RECIPE_CATEGORIES || [];
+    const allCats = [...new Set(RECIPES.map((r) => r.category))].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    const matches = (r, q) => !q || [r.name, r.id, r.kw, r.category, I18N.tr(r.category), I18N.tr(r.name)].some((t) => fold(t).includes(q));
+    const visible = () => {
+      const q = fold(search.value.trim());
+      return RECIPES.filter((r) => matches(r, q) && (q || !catFilter || r.category === catFilter));
+    };
+    const renderChips = () => {
+      const q = search.value.trim();
+      chips.hidden = !!q;
+      chips.replaceChildren(
+        h('button', { class: `chip${catFilter ? '' : ' on'}`, onclick: () => { catFilter = null; render(); } }, 'Tutti'),
+        ...allCats.map((c) => h('button', { class: `chip${catFilter === c ? ' on' : ''}`, onclick: () => { catFilter = catFilter === c ? null : c; render(); } }, c)),
+      );
+    };
     const render = () => {
-      const q = search.value.trim().toLowerCase();
-      const recs = RECIPES.filter((r) => !q || r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q));
-      const cats = [...new Set(recs.map((r) => r.category))];
+      renderChips();
+      const recs = visible();
+      const cats = allCats.filter((c) => recs.some((r) => r.category === c));
       results.replaceChildren(
         ...(recs.length ? cats.map((c) => [
           h('div', { class: 'catalog-cat' }, c),
@@ -990,13 +1104,12 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     search.addEventListener('input', render);
     search.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        const q = search.value.trim().toLowerCase();
-        const first = RECIPES.find((r) => r.name.toLowerCase().includes(q));
-        if (first) pick(first);
+        const first = visible()[0];
+        if (first && search.value.trim()) pick(first);
       }
     });
     render();
-    close = openModal({ title: 'Aggiungi un servizio', size: 'lg', body: [h('div', { class: 'catalog-search' }, search), results] });
+    close = openModal({ title: 'Aggiungi un servizio', size: 'lg', body: [h('div', { class: 'catalog-search' }, search, chips), results] });
   }
 
   // ---------------------------------------------------------------- service editor
@@ -1209,6 +1322,92 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
         options.map(([v, l]) => h('option', { value: String(v), selected: String(S.settings[key]) === String(v) }, l))));
   }
 
+  const APPEARANCE_DEFAULTS = {
+    theme: 'system', palette: 'default', accent: '#6d5dfc', accent2: '', sidebarColor: '', sidebarPosition: 'left',
+    iconSize: 'normal', iconShape: 'squircle', showLabels: false, font: 'system', uiScale: 1, reduceMotion: false,
+  };
+
+  function renderAppearance(rerender) {
+    const s = S.settings;
+    const row = (label, desc, ...ctrl) => h('div', { class: 'toggle-row' },
+      h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, label), desc ? h('div', { class: 'tr-desc' }, desc) : null), ...ctrl);
+    const swatchRow = (current, colors, onPick) => {
+      const picker = h('input', { type: 'color', value: isHex(current) ? current : colors[0], oninput: (e) => onPick(e.target.value, false), onchange: (e) => onPick(e.target.value, true) });
+      return h('div', { class: 'swatches' }, colors.map((c) => h('button', {
+        class: `swatch${String(current).toLowerCase() === c ? ' on' : ''}`, type: 'button', title: c, style: { background: c }, onclick: () => onPick(c, true),
+      })), picker);
+    };
+
+    // tavolozze con anteprima
+    const palGrid = h('div', { class: 'palette-grid' }, PALETTES.map((p) => {
+      const l = p.light || ['#f4f5f9', '#ffffff', '#f0f1f6', '#e2e4ec', '#171923', '#6b7085'];
+      const d = p.dark || ['#14151b', '#1c1d26', '#242632', '#2f3140', '#e9eaf2', '#9497aa'];
+      const side = p.side || ['#15161d', '#0e0f14'];
+      const half = (c, sb) => h('span', { class: 'pal-half', style: { background: c[0] } },
+        h('span', { class: 'pal-side', style: { background: sb } }),
+        h('span', { class: 'pal-card', style: { background: c[1], borderColor: c[3] } },
+          h('span', { class: 'pal-line', style: { background: c[4] } }), h('span', { class: 'pal-line short', style: { background: c[5] } }),
+          h('span', { class: 'pal-btn', style: { background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` } })));
+      return h('button', {
+        type: 'button', class: `palette-opt${(s.palette || 'default') === p.id ? ' on' : ''}`,
+        onclick: () => { Object.assign(S.settings, { palette: p.id, accent: p.accent, accent2: '' }); setSetting('palette', p.id); rerender(); },
+      }, h('span', { class: 'pal-preview' }, p.light || !p.dark ? half(l, side[0]) : null, half(d, side[1])), h('span', { class: 'pal-name' }, p.name));
+    }));
+
+    const accentColors = ['#6d5dfc', '#3b82f6', '#0ea5e9', '#14b8a6', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#64748b'];
+    const sideMode = s.sidebarColor === 'theme' ? 'theme' : isHex(s.sidebarColor) ? 'custom' : 'palette';
+    const sidePicker = h('input', {
+      type: 'color', value: isHex(s.sidebarColor) ? s.sidebarColor : (paletteOf(s.palette).side || ['#15161d'])[0], hidden: sideMode !== 'custom',
+      oninput: (e) => setSetting('sidebarColor', e.target.value),
+    });
+    const scale = Number(s.uiScale) || 1;
+
+    return [
+      h('div', { class: 'section-title' }, 'Tema'),
+      h('div', { class: 'card' },
+        sSelect('Modalità', 'Chiara, scura o automatica come Windows.', 'theme', [['system', 'Come il sistema'], ['light', 'Chiaro'], ['dark', 'Scuro']]),
+        h('div', { class: 'appearance-block' }, h('div', { class: 'tr-title' }, 'Tavolozza'), palGrid)),
+
+      h('div', { class: 'section-title' }, 'Colori'),
+      h('div', { class: 'card' },
+        row('Colore principale', 'Pulsanti, selezioni e indicatori.', swatchRow(s.accent || '#6d5dfc', accentColors, (c, done) => { S.settings.accent2 = S.settings.accent2 || ''; setSetting('accent', c); if (done) rerender(); })),
+        row('Colore secondario', isHex(s.accent2) ? 'Usato nei gradienti.' : 'Abbinato automaticamente al colore principale.',
+          h('div', { class: 'row' },
+            isHex(s.accent2) ? h('button', { class: 'btn', onclick: () => { setSetting('accent2', ''); rerender(); } }, 'Automatico') : null,
+            h('input', { type: 'color', value: isHex(s.accent2) ? s.accent2 : autoAccent2(isHex(s.accent) ? s.accent : '#6d5dfc'), oninput: (e) => setSetting('accent2', e.target.value), onchange: () => rerender() })))),
+
+      h('div', { class: 'section-title' }, 'Barra laterale'),
+      h('div', { class: 'card' },
+        row('Colore', null, h('div', { class: 'row' },
+          h('select', { onchange: (e) => {
+            const v = e.target.value;
+            setSetting('sidebarColor', v === 'palette' ? '' : v === 'theme' ? 'theme' : sidePicker.value);
+            rerender();
+          } }, [['palette', 'Come la tavolozza'], ['theme', 'Come le finestre (chiara/scura)'], ['custom', 'Personalizzato']].map(([v, l]) => h('option', { value: v, selected: sideMode === v }, l))),
+          sidePicker)),
+        sSelect('Posizione', null, 'sidebarPosition', [['left', 'A sinistra'], ['right', 'A destra']]),
+        sSelect('Dimensione icone', null, 'iconSize', [['small', 'Piccole'], ['normal', 'Normali'], ['large', 'Grandi']]),
+        sSelect('Forma icone', null, 'iconShape', [['squircle', 'Squircle'], ['rounded', 'Quadrate arrotondate'], ['circle', 'Rotonde']]),
+        sToggle('Mostra i nomi dei servizi', null, 'showLabels', () => renderSidebar())),
+
+      h('div', { class: 'section-title' }, 'Testo e dimensioni'),
+      h('div', { class: 'card' },
+        sSelect('Carattere', null, 'font', FONTS.map(([v, l]) => [v, l])),
+        row('Dimensione dell\'interfaccia', 'Ingrandisce barre, menu e finestre di CONTROLLO. (non le pagine dei servizi: per quelle usa Ctrl + / Ctrl -).',
+          h('select', { onchange: (e) => setSetting('uiScale', Number(e.target.value)) },
+            [0.9, 1, 1.1, 1.25, 1.4, 1.6].map((z) => h('option', { value: String(z), selected: Math.abs(scale - z) < 0.01 }, `${Math.round(z * 100)}%`)))),
+        sToggle('Riduci le animazioni', 'Niente transizioni ed effetti di movimento.', 'reduceMotion')),
+
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => {
+        if (!(await confirmDialog('Ripristinare l\'aspetto predefinito?', 'Tema, colori, barra laterale e caratteri tornano come all\'inizio.', 'Ripristina'))) return;
+        Object.assign(S.settings, APPEARANCE_DEFAULTS);
+        setSetting('theme', 'system');
+        renderSidebar();
+        rerender();
+      } }, h('span', { html: ICON.refresh }), 'Ripristina aspetto predefinito')),
+    ];
+  }
+
   function renderSettingsTab(id, rerender) {
     const s = S.settings;
     switch (id) {
@@ -1263,22 +1462,8 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
             api.notify({ serviceId: svc?.id || '', iconUrl: png || '', title: 'CONTROLLO.', body: I18N.tr(svc ? `Notifica di prova da ${svc.name} ✓` : 'Le notifiche funzionano correttamente ✓') });
           } }, h('span', { html: ICON.bell }), 'Invia notifica di prova')),
         ];
-      case 'appearance': {
-        const accent = h('input', { type: 'color', value: s.accent || '#6d5dfc', oninput: (e) => setSetting('accent', e.target.value) });
-        return [
-          h('div', { class: 'section-title' }, 'Tema'),
-          h('div', { class: 'card' },
-            sSelect('Tema', null, 'theme', [['system', 'Come il sistema'], ['light', 'Chiaro'], ['dark', 'Scuro']]),
-            h('div', { class: 'toggle-row' }, h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, 'Colore principale')),
-              h('div', { class: 'row' }, ['#6d5dfc', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899'].map((c) => h('button', {
-                class: 'icon-btn', title: c, style: { background: c, borderRadius: '50%', width: '22px', height: '22px' }, onclick: () => { setSetting('accent', c); accent.value = c; },
-              })), accent))),
-          h('div', { class: 'section-title' }, 'Barra laterale'),
-          h('div', { class: 'card' },
-            sSelect('Dimensione icone', null, 'iconSize', [['small', 'Piccole'], ['normal', 'Normali'], ['large', 'Grandi']]),
-            sToggle('Mostra i nomi dei servizi', null, 'showLabels', () => renderSidebar())),
-        ];
-      }
+      case 'appearance':
+        return renderAppearance(rerender);
       case 'services':
         return [
           h('div', { class: 'section-title' }, `Servizi (${S.services.length})`),

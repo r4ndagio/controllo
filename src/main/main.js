@@ -49,6 +49,14 @@ const DEFAULT_SETTINGS = {
   dnd: false,
   theme: 'system',
   accent: '#6d5dfc',
+  accent2: '',
+  palette: 'default',
+  sidebarColor: '',
+  sidebarPosition: 'left',
+  iconShape: 'squircle',
+  font: 'system',
+  uiScale: 1,
+  reduceMotion: false,
   iconSize: 'normal',
   showLabels: false,
   spellcheck: true,
@@ -97,7 +105,26 @@ const CHROME_UA = app.userAgentFallback
   .replace(/\s?Electron\/\S+/gi, '')
   .replace(/\s?controllo\/\S+/gi, '');
 app.userAgentFallback = CHROME_UA;
-const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:134.0) Gecko/20100101 Firefox/134.0';
+// Firefox "attuale" per accounts.google.com: Google rifiuta le versioni vecchie, quindi la versione si
+// calcola dalla data (Firefox 134 è uscito il 7/1/2025, poi una versione ogni 4 settimane; -1 per prudenza)
+function firefoxUA() {
+  const v = 134 + Math.max(0, Math.floor((Date.now() - Date.UTC(2025, 0, 7)) / (28 * 864e5)) - 1);
+  const os = process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10.15'
+    : process.platform === 'linux' ? 'X11; Linux x86_64' : 'Windows NT 10.0; Win64; x64';
+  return `Mozilla/5.0 (${os}; rv:${v}.0) Gecko/20100101 Firefox/${v}.0`;
+}
+const FIREFOX_UA = firefoxUA();
+const GOOGLE_SIGNIN_PRELOAD = path.join(__dirname, 'google-signin-preload.js');
+// il preload di accounts.google.com chiede lo stesso user agent dell'header, così pagina e richieste coincidono
+ipcMain.on('google-signin:ua', (e) => {
+  const mac = process.platform === 'darwin';
+  const linux = process.platform === 'linux';
+  e.returnValue = {
+    ua: FIREFOX_UA,
+    platform: mac ? 'MacIntel' : linux ? 'Linux x86_64' : 'Win32',
+    appVersion: `5.0 (${mac ? 'Macintosh' : linux ? 'X11' : 'Windows'})`,
+  };
+});
 
 const SERVICE_PRELOAD = path.join(__dirname, 'service-preload.js');
 const startHidden = process.argv.includes('--hidden');
@@ -173,6 +200,10 @@ function configureSession(ses) {
   if (configuredSessions.has(ses)) return;
   configuredSessions.add(ses);
   ses.setUserAgent(CHROME_UA);
+  // su accounts.google.com la pagina deve presentarsi come Firefox quanto l'header (vedi sotto)
+  try {
+    ses.registerPreloadScript({ type: 'frame', id: 'controllo-google-signin', filePath: GOOGLE_SIGNIN_PRELOAD });
+  } catch (err) { console.warn('[google-signin]', err.message); }
   applySpellcheck(ses);
   ses.setPermissionRequestHandler((_wc, perm, cb) => cb(ALLOWED_PERMS.has(perm)));
   ses.setPermissionCheckHandler((_wc, perm) => ALLOWED_PERMS.has(perm));
@@ -183,8 +214,10 @@ function configureSession(ses) {
       try {
         const u = new URL(details.url);
         if (u.hostname === 'accounts.google.com') {
-          // Google blocca il login dai browser "incorporati": ci presentiamo come Firefox
+          // Google blocca il login dai browser "incorporati": ci presentiamo come Firefox, in modo coerente.
+          // Firefox non manda i Client Hints: se restano (con i marchi Chromium) Google scopre l'incongruenza.
           headers['User-Agent'] = FIREFOX_UA;
+          for (const k of Object.keys(headers)) if (/^sec-ch-ua/i.test(k)) delete headers[k];
         } else if (headers.Referer || headers.referer) {
           headers.Origin = new URL(headers.Referer || headers.referer).origin;
         }
@@ -395,6 +428,10 @@ function createWindow() {
   if (saved.maximized) win.maximize();
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.webContents.on('did-finish-load', () => {
+    const scale = Math.min(2, Math.max(0.75, Number(settings().uiScale) || 1));
+    if (win && !win.isDestroyed()) win.webContents.setZoomFactor(scale);
+  });
 
   win.once('ready-to-show', () => {
     if (startHidden || settings().startMinimized) {
@@ -608,6 +645,9 @@ function applySettings() {
   appliedSettings = snapshot;
 
   nativeTheme.themeSource = ['light', 'dark'].includes(s.theme) ? s.theme : 'system';
+  // dimensione dell'interfaccia: zoom della sola finestra principale (le pagine dei servizi hanno il loro)
+  const scale = Math.min(2, Math.max(0.75, Number(s.uiScale) || 1));
+  if (win && !win.isDestroyed() && Math.abs(win.webContents.getZoomFactor() - scale) > 0.001) win.webContents.setZoomFactor(scale);
 
   if (prev.launchAtStartup !== s.launchAtStartup) {
     try {
