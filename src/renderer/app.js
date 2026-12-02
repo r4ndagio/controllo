@@ -74,6 +74,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     external: P('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
     archive: P('<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>'),
     bolt: P('<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>'),
+    spark: P('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 1.7L21.5 17.5l-1.7.8L19 20l-.8-1.7-1.7-.8 1.7-.8z"/>'),
     inbox: P('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'),
     checkAll: P('<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>'),
     cloud: P('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>'),
@@ -445,7 +446,14 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       item.classList.toggle('split-peer', !!split && (svc.id === split.a || svc.id === split.b) && svc.id !== S.activeService);
       const badge = badgeEl(svc, r.unread);
       if (badge) item.append(badge);
-      if (!svc.notifications || svc.muteAudio) item.append(h('span', { class: 'mute-flag', title: !svc.notifications ? 'Notifiche disattivate' : 'Audio disattivato', html: !svc.notifications ? ICON.bellOff : ICON.volumeX }));
+      const snooze = snoozedUntil(svc);
+      if (!svc.notifications || snooze || svc.muteAudio) {
+        item.append(h('span', {
+          class: `mute-flag${snooze && svc.notifications ? ' snoozed' : ''}`,
+          title: !svc.notifications ? 'Notifiche disattivate' : (snooze ? `Notifiche in pausa ${untilLabel(snooze)}` : 'Audio disattivato'),
+          html: !svc.notifications || snooze ? ICON.bellOff : ICON.volumeX,
+        }));
+      }
 
       item.addEventListener('dragstart', (e) => { dragId = svc.id; item.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
       item.addEventListener('dragend', () => { dragId = null; item.classList.remove('dragging'); list.querySelectorAll('.drop-before').forEach((n) => n.classList.remove('drop-before')); });
@@ -854,12 +862,65 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     return c.toDataURL('image/png');
   }
 
+  // ---- regole di notifica (VIP, parole chiave, parole da silenziare) e pausa per servizio
+  const foldText = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function ruleTerms(key) {
+    const list = S.settings.notifRules && Array.isArray(S.settings.notifRules[key]) ? S.settings.notifRules[key] : [];
+    return list.map((x) => foldText(x).trim()).filter((x) => x.length >= 2);
+  }
+
+  /** 'mute' | 'vip' | 'keyword' | null – le parole da silenziare hanno la precedenza */
+  function matchRule(n) {
+    const title = foldText(n.title);
+    const body = foldText(n.body);
+    const text = `${title}\n${body}`;
+    if (ruleTerms('mute').some((w) => text.includes(w))) return 'mute';
+    // nelle chat di gruppo il mittente è spesso all'inizio del testo ("Mario: ciao")
+    const colon = body.indexOf(':');
+    const sender = colon > 0 && colon <= 80 ? body.slice(0, colon) : '';
+    if (ruleTerms('vip').some((w) => title.includes(w) || sender.includes(w))) return 'vip';
+    if (ruleTerms('keywords').some((w) => text.includes(w))) return 'keyword';
+    return null;
+  }
+
+  const snoozedUntil = (svc) => (Number(svc?.snoozeUntil) > Date.now() ? Number(svc.snoozeUntil) : 0);
+
+  /** "fino alle 14:30" / "fino a domani alle 08:00" */
+  function untilLabel(ts) {
+    const d = new Date(ts);
+    const time = d.toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? `fino alle ${time}` : `fino a domani alle ${time}`;
+  }
+
+  function nextMorning() {
+    const d = new Date();
+    d.setHours(8, 0, 0, 0);
+    if (d.getTime() <= Date.now() + 60000) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+
+  function snoozeService(svc, until) {
+    if (until) svc.snoozeUntil = until; else delete svc.snoozeUntil;
+    save();
+    renderSidebar();
+    toast(until ? `${svc.name}: notifiche in pausa ${untilLabel(until)}` : `${svc.name}: notifiche riattivate`);
+  }
+
+  function expireSnoozes() {
+    let changed = false;
+    for (const svc of S.services) if (svc.snoozeUntil && !snoozedUntil(svc)) { delete svc.snoozeUntil; changed = true; }
+    if (changed) { save(); renderSidebar(); }
+  }
+
   function onServiceNotification(svc, n) {
     const s = S.settings;
     if (!svc.enabled) return;
-    const suppressed = !!((s.dnd && svc.priorityNotifications !== true) || !s.notifications || !svc.notifications);
-    recordNotification(svc, n, suppressed);
-    emit('notification', { service: svc, notification: n, suppressed });
+    const rule = matchRule(n);
+    const breakthrough = rule === 'vip' || rule === 'keyword';
+    const dndBlocks = s.dnd && svc.priorityNotifications !== true;
+    const suppressed = !!(!s.notifications || !svc.notifications || rule === 'mute' || ((dndBlocks || snoozedUntil(svc)) && !breakthrough));
+    recordNotification(svc, n, suppressed, rule);
+    emit('notification', { service: svc, notification: n, suppressed, rule });
     if (suppressed) return;
     const hide = locked || !s.notificationPreview;
     iconPng(svc).catch(() => null).then((png) => api.notify({
@@ -984,6 +1045,10 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       '-',
       { label: svc.notifications ? 'Disattiva notifiche' : 'Attiva notifiche', icon: svc.notifications ? ICON.bellOff : ICON.bell, fn: () => { svc.notifications = !svc.notifications; save(); renderSidebar(); } },
       { label: 'Notifiche prioritarie', icon: ICON.bell, checked: svc.priorityNotifications === true, fn: () => { svc.priorityNotifications = svc.priorityNotifications !== true; save(); } },
+      ...(snoozedUntil(svc)
+        ? [{ label: 'Riprendi le notifiche', icon: ICON.bell, fn: () => snoozeService(svc, 0) }]
+        : [{ label: 'Pausa notifiche per 1 ora', icon: ICON.zzz, fn: () => snoozeService(svc, Date.now() + 3600000) },
+          { label: 'Pausa notifiche fino alle 8:00', icon: ICON.zzz, fn: () => snoozeService(svc, nextMorning()) }]),
       { label: svc.muteAudio ? 'Riattiva audio' : 'Disattiva audio', icon: svc.muteAudio ? ICON.volume : ICON.volumeX, fn: () => { svc.muteAudio = !svc.muteAudio; applyLiveConfig(svc); save(); renderSidebar(); } },
       { label: 'Tema scuro forzato', icon: ICON.moon, checked: svc.darkMode, fn: () => { svc.darkMode = !svc.darkMode; applyLiveConfig(svc); save(); } },
       '-',
@@ -1427,6 +1492,24 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       h('span', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!S.settings[key], onchange: (e) => { setSetting(key, e.target.checked); if (after) after(e.target.checked); } }), h('span')));
   }
 
+  function ruleRow(label, desc, key, example) {
+    const current = S.settings.notifRules && Array.isArray(S.settings.notifRules[key]) ? S.settings.notifRules[key] : [];
+    const area = h('textarea', {
+      class: 'rule-input', rows: '3', spellcheck: 'false', 'data-no-i18n': '',
+      placeholder: `${I18N.tr('Es.')} ${example}`,
+      onchange: (e) => {
+        const list = [...new Set(e.target.value.split(/\r?\n/).map((x) => x.trim().slice(0, 80)).filter(Boolean))].slice(0, 200);
+        S.settings.notifRules = { ...(S.settings.notifRules || {}), [key]: list };
+        e.target.value = list.join('\n');
+        save();
+      },
+    });
+    area.value = current.join('\n');
+    return h('div', { class: 'rule-row' },
+      h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, label), h('div', { class: 'tr-desc' }, desc)),
+      area);
+  }
+
   function sSelect(label, desc, key, options, parse = (v) => v) {
     return h('div', { class: 'toggle-row' },
       h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, label), desc ? h('div', { class: 'tr-desc' }, desc) : null),
@@ -1580,6 +1663,12 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
             sToggle('Non disturbare', 'Silenzia le notifiche dei servizi senza priorità.', 'dnd'),
             sToggle('Mostra anteprima del messaggio', 'Se disattivato le notifiche non mostrano mittente e testo.', 'notificationPreview'),
             sToggle('Notifiche silenziose', 'Nessun suono di sistema.', 'notificationsSilent')),
+          h('div', { class: 'section-title' }, 'Regole'),
+          h('p', { class: 'hint' }, 'Una voce per riga. Maiuscole e accenti non contano. Per mettere in pausa un singolo servizio, fai clic destro sulla sua icona.'),
+          h('div', { class: 'card' },
+            ruleRow('Contatti VIP', 'Le notifiche di questi mittenti arrivano anche in Non disturbare e con il servizio in pausa. Scrivi il nome come appare nelle notifiche.', 'vip', 'Mario Rossi'),
+            ruleRow('Parole chiave importanti', 'Le notifiche che contengono queste parole arrivano anche in Non disturbare e con il servizio in pausa.', 'keywords', 'urgente'),
+            ruleRow('Parole da silenziare', 'Le notifiche che contengono queste parole non vengono mostrate, ma restano nel Centro notifiche. Hanno la precedenza sulle altre regole.', 'mute', 'newsletter')),
           h('div', { class: 'section-title' }, 'Centro notifiche'),
           h('div', { class: 'card' },
             sToggle('Salva la cronologia delle notifiche', 'Le ritrovi nel Centro notifiche (Ctrl+Shift+N), anche quelle arrivate in Non disturbare. Restano solo su questo PC.', 'notifHistory', () => renderInbox()),
@@ -1893,7 +1982,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     S.notifHistory = S.notifHistory.filter((n) => n.ts >= min && svcById(n.serviceId)).slice(0, INBOX_MAX);
   }
 
-  function recordNotification(svc, n, suppressed) {
+  function recordNotification(svc, n, suppressed, rule) {
     if (!S.settings.notifHistory) return;
     const title = String(n.title || svc.name).slice(0, 200);
     const body = String(n.body || '').slice(0, 600);
@@ -1901,7 +1990,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     const dup = S.notifHistory.find((x) => x.serviceId === svc.id && x.title === title && x.body === body && Date.now() - x.ts < 10000);
     if (dup) return;
     const seen = svc.id === S.activeService && document.hasFocus() && !locked;
-    S.notifHistory.unshift({ id: uid(), serviceId: svc.id, notifId: Number(n.id) || 0, title, body, ts: Date.now(), read: seen, suppressed });
+    S.notifHistory.unshift({ id: uid(), serviceId: svc.id, notifId: Number(n.id) || 0, title, body, ts: Date.now(), read: seen, suppressed, ...(rule ? { rule } : {}) });
     if (S.notifHistory.length > INBOX_MAX) S.notifHistory.length = INBOX_MAX;
     save();
     renderInbox();
@@ -1992,6 +2081,26 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     renderInbox();
   }
 
+  function inboxFlag(n) {
+    if (n.rule === 'vip') return h('span', { class: 'ib-flag rule', title: 'Mittente nei contatti VIP' }, '• VIP');
+    if (n.rule === 'keyword') return h('span', { class: 'ib-flag rule', title: 'Contiene una parola chiave importante' }, '• parola chiave');
+    if (n.rule === 'mute') return h('span', { class: 'ib-flag', title: 'Silenziata da una regola di notifica' }, '• silenziata da una regola');
+    return n.suppressed ? h('span', { class: 'ib-flag', title: 'Arrivata mentre le notifiche erano silenziate' }, '• silenziata') : null;
+  }
+
+  function notificationAiMenu(n, e) {
+    const svc = svcById(n.serviceId);
+    const source = {
+      kind: 'notification', service: svc?.name || '', from: n.title, date: new Date(n.ts).toLocaleString(I18N.locale),
+      text: n.body || n.title, onOpen: () => openFromInbox(n),
+    };
+    const r = e.currentTarget.getBoundingClientRect();
+    showMenu(r.left, r.bottom + 4, [
+      { label: 'Crea attività con l\'AI', icon: ICON.todo, fn: () => emit('custom:ai:act', { action: 'tasks', source }) },
+      { label: 'Proponi una risposta', icon: ICON.spark, fn: () => emit('custom:ai:act', { action: 'reply', source }) },
+    ]);
+  }
+
   function renderInbox() {
     renderInboxButton();
     if (!S.settings.inboxOpen) return;
@@ -2031,6 +2140,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
         : (S.settings.notifHistory ? 'Qui trovi tutte le notifiche dei tuoi servizi, anche quelle arrivate in "Non disturbare".' : 'La cronologia delle notifiche è disattivata (Impostazioni › Notifiche).')));
     } else {
       const nodes = [];
+      const hasAi = FX.features.some((f) => f.id === 'ai');
       let lastDay = '';
       for (const n of list.slice(0, 300)) {
         const day = dayLabel(n.ts);
@@ -2041,8 +2151,9 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
           svc ? serviceIcon(svc) : null,
           h('div', { class: 'ib-main' },
             h('div', { class: 'ib-top' }, h('span', { class: 'ib-title' }, ...highlight(n.title, q)), h('span', { class: 'ib-time' }, time)),
-            h('div', { class: 'ib-svc' }, svc?.name || '', n.suppressed ? h('span', { class: 'ib-flag', title: 'Arrivata mentre le notifiche erano silenziate' }, '• silenziata') : null),
+            h('div', { class: 'ib-svc' }, svc?.name || '', inboxFlag(n)),
             n.body ? h('div', { class: 'ib-body' }, ...highlight(n.body, q)) : null),
+          hasAi ? h('button', { class: 'icon-btn ib-ai', title: 'Assistente AI', html: ICON.spark, onclick: (e) => { e.stopPropagation(); notificationAiMenu(n, e); } }) : null,
           h('button', { class: 'icon-btn', title: 'Elimina', html: ICON.x, onclick: (e) => {
             e.stopPropagation();
             S.notifHistory = S.notifHistory.filter((x) => x.id !== n.id);
@@ -2353,6 +2464,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     // quando torni sulla finestra, le notifiche del servizio che stai guardando sono "lette"
     window.addEventListener('focus', () => { if (S.activeService && !locked) markInboxRead((n) => n.serviceId === S.activeService); });
     // aggiorna "Oggi/Ieri" e la pulizia delle vecchie notifiche
+    setInterval(expireSnoozes, 30 * 1000);
     setInterval(() => { const before = S.notifHistory.length; pruneHistory(); if (before !== S.notifHistory.length) save(); renderInbox(); }, 10 * 60 * 1000);
     api.on('window-focus', () => { if (!locked && !$('#modal-root').children.length && $('#findbar').hidden) activeWebview()?.focus(); });
 

@@ -41,6 +41,7 @@
     eye: P('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     alert: P('<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/>'),
     check: P('<path d="M20 6 9 17l-5-5"/>'),
+    spark: P('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 1.7L21.5 17.5l-1.7.8L19 20l-.8-1.7-1.7-.8 1.7-.8z"/>'),
     file: P('<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6"/>'),
   };
 
@@ -483,6 +484,7 @@
       items: [], total: 0, hasMore: false, rendered: 0, loadingOlder: false,
       search: null, filter: '', current: null, message: null, conn: { state: 'idle' },
       compose: null, sideOpen: false, destroyed: false, showImages: false,
+      sel: new Set(), selAnchor: null, // selezione multipla (uid)
     };
     let dom = {};
     let retryTick = null;
@@ -978,6 +980,8 @@
 
     function renderListHead() {
       if (!dom.listHead) return;
+      root.classList.toggle('selecting', S.sel.size > 0);
+      if (S.sel.size) { renderBulkBar(); return; }
       const f = currentFolder();
       const title = S.search ? h('span', {}, 'Risultati della ricerca') : h('span', f && !specialOf(f) ? { 'data-no-i18n': '' } : {}, f ? folderLabel(f) : tr('Posta in arrivo'));
       fill(dom.listHead, 
@@ -987,8 +991,149 @@
       );
     }
 
+    // ---------------------------------------------------------- selezione multipla
+    function selectedItems() { return S.items.filter((m) => S.sel.has(m.uid)); }
+
+    function syncSelection() {
+      if (!S.sel.size) return;
+      const known = new Set(S.items.map((m) => m.uid));
+      for (const u of [...S.sel]) if (!known.has(u)) S.sel.delete(u);
+      if (S.selAnchor != null && !known.has(S.selAnchor)) S.selAnchor = null;
+    }
+
+    function updateSelection() {
+      renderListHead();
+      renderList();
+    }
+
+    function toggleSel(m, range) {
+      const items = visibleItems();
+      if (range && S.selAnchor != null) {
+        const a = items.findIndex((x) => x.uid === S.selAnchor);
+        const b = items.findIndex((x) => x.uid === m.uid);
+        if (a >= 0 && b >= 0) {
+          for (let i = Math.min(a, b); i <= Math.max(a, b); i++) S.sel.add(items[i].uid);
+          updateSelection();
+          return;
+        }
+      }
+      if (S.sel.has(m.uid)) S.sel.delete(m.uid); else S.sel.add(m.uid);
+      S.selAnchor = m.uid;
+      updateSelection();
+    }
+
+    function selectAll() {
+      const items = visibleItems();
+      if (!items.length) return;
+      const all = items.every((m) => S.sel.has(m.uid));
+      if (all) S.sel.clear(); else for (const m of items) S.sel.add(m.uid);
+      S.selAnchor = null;
+      updateSelection();
+    }
+
+    function clearSel(render = true) {
+      if (!S.sel.size) return;
+      S.sel.clear();
+      S.selAnchor = null;
+      if (render) updateSelection();
+    }
+
+    function renderBulkBar() {
+      const list = selectedItems();
+      const items = visibleItems();
+      const all = items.length > 0 && items.every((m) => S.sel.has(m.uid));
+      const anyUnread = list.some((m) => !m.seen);
+      const anyUnflagged = list.some((m) => !m.flagged);
+      const isDraft = S.folder === S.special.drafts;
+      const inTrash = S.folder === S.special.trash;
+      const b = (icon, title, fn) => h('button', { class: 'icon-btn', title, html: icon, onclick: fn });
+      fill(dom.listHead,
+        h('button', { class: 'icon-btn', title: 'Annulla selezione (Esc)', html: ICON.x, onclick: () => clearSel() }),
+        h('div', { class: 'mail-list-title' }, h('span', {}, list.length === 1 ? '1 selezionato' : `${list.length} selezionati`)),
+        h('span', { class: 'spacer' }),
+        h('div', { class: 'mail-bulk' },
+          b(ICON.checkAll, all ? 'Deseleziona tutti (Ctrl+A)' : 'Seleziona tutti quelli caricati (Ctrl+A)', selectAll),
+          b(anyUnread ? MI.read : MI.unread, anyUnread ? 'Segna come letti (U)' : 'Segna come non letti (U)', () => bulkFlags('\\Seen', anyUnread)),
+          b(anyUnflagged ? MI.star : MI.starFill, anyUnflagged ? 'Contrassegna (S)' : 'Togli contrassegno (S)', () => bulkFlags('\\Flagged', anyUnflagged)),
+          S.folder !== S.special.archive && S.folder !== S.special.all && !isDraft ? b(MI.archive, 'Archivia (E)', () => bulkMove('archive')) : null,
+          b(MI.move, 'Sposta in…', (e) => moveMenu(e.currentTarget, (dest) => bulkMove(dest))),
+          b(ICON.trash, inTrash ? 'Elimina definitivamente (Canc)' : 'Elimina (Canc)', () => bulkDelete())));
+    }
+
+    /** esegue un'operazione a blocchi di uid (il server accetta elenchi limitati) */
+    async function inChunks(uids, fn) {
+      for (let i = 0; i < uids.length; i += 500) {
+        const res = await fn(uids.slice(i, i + 500)).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+        if (!res || !res.ok) return res || { ok: false };
+      }
+      return { ok: true };
+    }
+
+    async function bulkFlags(flag, on) {
+      const list = selectedItems();
+      if (!list.length) return;
+      const key = flag === '\\Seen' ? 'seen' : 'flagged';
+      const before = list.map((m) => [m, m[key]]);
+      for (const m of list) m[key] = on;
+      updateSelection();
+      if (S.current && S.sel.has(S.current.uid) && S.message) renderReader();
+      const folder = S.folder;
+      const res = await inChunks(list.map((m) => m.uid), (part) => inv('flags', id, folder, part, on ? [flag] : [], on ? [] : [flag]));
+      if (!res.ok) {
+        for (const [m, v] of before) m[key] = v;
+        updateSelection();
+        toast(res.error || 'Operazione non riuscita', { error: true });
+      }
+    }
+
+    function dropSelected(list) {
+      const gone = new Set(list.map((m) => m.uid));
+      const closing = S.current && gone.has(S.current.uid);
+      S.items = S.items.filter((m) => !gone.has(m.uid));
+      clearSel(false);
+      renderListHead();
+      renderList();
+      if (closing) closeReader();
+    }
+
+    async function bulkMove(dest) {
+      const list = selectedItems();
+      if (!list.length) return;
+      const folder = S.folder;
+      dropSelected(list);
+      const res = await inChunks(list.map((m) => m.uid), (part) => inv('move', id, folder, part, dest));
+      if (!res.ok) { toast(res.error || 'Spostamento non riuscito', { error: true }); loadList(false); return; }
+      const n = list.length;
+      if (dest === 'archive') toast(n === 1 ? 'Messaggio archiviato' : `${n} messaggi archiviati`, { duration: 2000 });
+      else toast(n === 1 ? 'Messaggio spostato' : `${n} messaggi spostati`, { duration: 2000 });
+    }
+
+    async function bulkDelete() {
+      const list = selectedItems();
+      if (!list.length) return;
+      const folder = S.folder;
+      const uids = list.map((m) => m.uid);
+      const n = list.length;
+      // il primo blocco dice se l'eliminazione è definitiva (Cestino, Spam o account senza Cestino)
+      let first = await inv('delete', id, folder, uids.slice(0, 500), false).catch(() => null);
+      let confirmed = false;
+      if (first && first.needsConfirm) {
+        const ok = await confirmDialog(n === 1 ? 'Eliminare definitivamente?' : `Eliminare definitivamente ${n} messaggi?`,
+          n === 1 ? 'Il messaggio verrà eliminato per sempre e non potrai recuperarlo.' : 'I messaggi verranno eliminati per sempre e non potrai recuperarli.', 'Elimina', true);
+        if (!ok) return;
+        confirmed = true;
+        first = await inv('delete', id, folder, uids.slice(0, 500), true).catch(() => null);
+      }
+      if (!first || !first.ok) { toast(first?.error || 'Eliminazione non riuscita', { error: true }); loadList(false); return; }
+      dropSelected(list);
+      const res = await inChunks(uids.slice(500), (part) => inv('delete', id, folder, part, confirmed));
+      if (!res.ok) { toast(res.error || 'Eliminazione non riuscita', { error: true }); loadList(false); return; }
+      toast(n === 1 ? 'Messaggio eliminato' : `${n} messaggi eliminati`, { duration: 2000 });
+    }
+
     async function selectFolder(p) {
       toggleSide(false);
+      clearSel(false);
       if (S.folder === p && !S.search) { dom.list.scrollTop = 0; return; }
       S.folder = p;
       S.search = null;
@@ -1025,6 +1170,9 @@
 
     function renderList(reset) {
       if (!dom.list) return;
+      const hadSel = S.sel.size;
+      syncSelection();
+      if (hadSel !== S.sel.size) renderListHead();
       const items = visibleItems();
       if (reset || !S.rendered) S.rendered = Math.min(items.length, 100);
       else S.rendered = Math.min(items.length, Math.max(S.rendered, 100));
@@ -1048,12 +1196,21 @@
         class: `mail-star${m.flagged ? ' on' : ''}`, title: m.flagged ? 'Togli contrassegno' : 'Contrassegna', html: m.flagged ? MI.starFill : MI.star,
         onclick: (e) => { e.stopPropagation(); toggleFlag(m); },
       });
+      const selected = S.sel.has(m.uid);
       const r = h('div', {
-        class: `mail-row${m.seen ? '' : ' unread'}${S.current && S.current.uid === m.uid ? ' active' : ''}`,
+        class: `mail-row${m.seen ? '' : ' unread'}${S.current && S.current.uid === m.uid ? ' active' : ''}${selected ? ' selected' : ''}`,
         'data-uid': String(m.uid),
-        onclick: () => openMessage(m),
+        onclick: (e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || S.sel.size) { e.preventDefault(); toggleSel(m, e.shiftKey); return; }
+          openMessage(m);
+        },
       },
-      h('span', { class: 'mail-dot' }),
+      h('span', { class: 'mail-pick' },
+        h('span', { class: 'mail-dot' }),
+        h('input', {
+          type: 'checkbox', class: 'mail-sel', checked: selected, title: 'Seleziona (X)', tabindex: '-1',
+          onclick: (e) => { e.stopPropagation(); toggleSel(m, e.shiftKey); },
+        })),
       h('div', { class: 'mail-row-main', 'data-no-i18n': '' },
         h('div', { class: 'mail-row-top' }, h('span', { class: 'mail-from' }, name),
           m.att ? h('span', { class: 'mail-att', html: MI.clip }) : null,
@@ -1107,6 +1264,7 @@
     async function runSearch(q) {
       q = String(q || '').trim();
       if (!q) { clearSearch(); return; }
+      clearSel(false);
       S.search = { q, total: 0 };
       S.items = [];
       S.rendered = 0;
@@ -1130,6 +1288,7 @@
 
     function clearSearch() {
       if (!S.search) { if (dom.search) dom.search.value = ''; return; }
+      clearSel(false);
       S.search = null;
       if (dom.search) dom.search.value = '';
       S.items = [];
@@ -1192,6 +1351,7 @@
         !isDraft ? b(MI.reply, 'Rispondi (R)', () => reply('reply')) : null,
         !isDraft ? b(MI.replyAll, 'Rispondi a tutti (A)', () => reply('all')) : null,
         !isDraft ? b(MI.forward, 'Inoltra (F)', () => reply('forward')) : null,
+        !isDraft ? b(MI.spark, 'Assistente AI', (e) => aiMenu(e.currentTarget), { disabled: dis || !S.message }) : null,
         h('span', { class: 'mail-tb-sep' }),
         S.folder !== S.special.archive && S.folder !== S.special.all && !isDraft ? b(MI.archive, 'Archivia (E)', () => archive()) : null,
         b(ICON.trash, inTrash ? 'Elimina definitivamente (Canc)' : 'Elimina (Canc)', () => remove()),
@@ -1201,6 +1361,21 @@
         h('span', { class: 'spacer' }),
         S.folder === S.special.junk ? b(MI.inbox, 'Non è spam', () => moveTo('inbox')) : (S.special.junk && !isDraft ? b(MI.spam, 'Segnala come spam', () => moveTo('junk')) : null),
       );
+    }
+
+    /** azioni AI sul messaggio aperto (le gestisce la funzione "ai") */
+    function aiMenu(anchor) {
+      const m = S.message;
+      if (!m) return;
+      const source = {
+        kind: 'mail', service: S.info?.name || S.info?.email || '',
+        from: (m.from || []).map(fullAddr).join(', '), subject: m.subject || '', date: longDate(m.date),
+        text: m.text || htmlToPlain(m.html || ''),
+      };
+      popMenu(anchor, [
+        { label: 'Crea attività con l\'AI', icon: ICON.todo || MI.check, run: () => CTRL.emit('ai:act', { action: 'tasks', source }) },
+        { label: 'Proponi una risposta', icon: MI.reply, run: () => CTRL.emit('ai:act', { action: 'reply', source: { ...source, onReply: (text) => { if (S.message === m) reply('reply', text); } } }) },
+      ]);
     }
 
     function renderReader(loading) {
@@ -1297,9 +1472,9 @@
       if (!res || !res.ok) { toast(res?.error || 'Spostamento non riuscito', { error: true }); loadList(false); }
     }
 
-    function moveMenu(anchor) {
+    function moveMenu(anchor, onPick = moveTo) {
       const items = S.folders.filter((f) => f.path !== S.folder).map((f) => ({
-        label: folderLabel(f), raw: !specialOf(f), icon: specialOf(f)?.[1] || MI.folder, level: specialOf(f) ? 0 : f.level, run: () => moveTo(f.path),
+        label: folderLabel(f), raw: !specialOf(f), icon: specialOf(f)?.[1] || MI.folder, level: specialOf(f) ? 0 : f.level, run: () => onPick(f.path),
       }));
       if (items.length) popMenu(anchor, items);
     }
@@ -1336,7 +1511,7 @@
     const subj = (prefix, s) => (new RegExp(`^\\s*${prefix}:`, 'i').test(s || '') ? s : `${prefix}: ${s || ''}`.trim());
     const self = () => (S.info?.email || '').toLowerCase();
 
-    function reply(kind) {
+    function reply(kind, text) {
       const m = S.message;
       if (!m) return;
       const from = m.replyTo.length ? m.replyTo : m.from;
@@ -1366,7 +1541,7 @@
       const name = who(m.from[0]);
       const head = en ? `On ${longDate(m.date)}, ${name} wrote:` : `Il giorno ${longDate(m.date)} ${name} ha scritto:`;
       openCompose({
-        mode: 'reply', to, cc, subject: subj('Re', m.subject), quoteHead: head, quote: original,
+        mode: 'reply', to, cc, subject: subj('Re', m.subject), quoteHead: head, quote: original, text: text || undefined,
         inReplyTo: m.messageId, references: [...(m.references || []), m.messageId].filter(Boolean),
         replyTo: { folder: m.folder, uid: m.uid },
       });
@@ -1767,11 +1942,17 @@
     function onKey(e) {
       if (S.destroyed || !dom.list || !ctx.isActive() || CTRL.app.isLocked()) return;
       if (document.querySelector('.modal-overlay, .mail-pop')) return;
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a' && !isEditable(t) && !S.compose && root.offsetParent && (t === document.body || t?.closest?.('.mail') === root)) {
+        e.preventDefault();
+        selectAll();
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (isEditable(t) && !(S.compose && S.compose.el.contains(t))) return;
         if (S.compose) { S.compose.close(); e.preventDefault(); return; }
+        if (S.sel.size) { clearSel(); e.preventDefault(); return; }
         if (S.sideOpen) { toggleSide(false); return; }
         if (S.current) { closeReader(); e.preventDefault(); return; }
         if (S.search) { clearSearch(); e.preventDefault(); }
@@ -1779,7 +1960,18 @@
       }
       if (isEditable(t) || S.compose) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      const map = {
+      const many = S.sel.size > 0;
+      const sel = selectedItems();
+      const map = many ? {
+        e: () => { if (S.folder !== S.special.archive && S.folder !== S.special.all && S.folder !== S.special.drafts) bulkMove('archive'); },
+        Delete: () => bulkDelete(),
+        '#': () => bulkDelete(),
+        u: () => bulkFlags('\\Seen', sel.some((m) => !m.seen)),
+        s: () => bulkFlags('\\Flagged', sel.some((m) => !m.flagged)),
+        x: () => { if (S.current) toggleSel(S.current); },
+        '/': () => { dom.search.focus(); dom.search.select(); },
+      } : {
+        x: () => { if (S.current) toggleSel(S.current); },
         c: () => openCompose({ mode: 'new' }),
         n: () => openCompose({ mode: 'new' }),
         r: () => reply('reply'),
@@ -2166,7 +2358,16 @@
     'Cartella Bozze non trovata sul server.': 'Drafts folder not found on the server.', 'Allegati troppo grandi (massimo 25 MB in totale).': 'Attachments too large (25 MB total maximum).',
     'Messaggio inviato, ma non è stato possibile salvarne una copia in "Inviata".': 'Message sent, but a copy could not be saved to "Sent".',
     'Non connesso al server di posta': 'Not connected to the mail server',
+    'Assistente AI': 'AI assistant', 'Crea attività con l\'AI': 'Create tasks with AI', 'Proponi una risposta': 'Suggest a reply',
+    'Annulla selezione (Esc)': 'Clear selection (Esc)', '1 selezionato': '1 selected', 'Seleziona (X)': 'Select (X)',
+    'Deseleziona tutti (Ctrl+A)': 'Deselect all (Ctrl+A)', 'Seleziona tutti quelli caricati (Ctrl+A)': 'Select all loaded messages (Ctrl+A)',
+    'Segna come letti (U)': 'Mark as read (U)', 'Segna come non letti (U)': 'Mark as unread (U)', 'Messaggio spostato': 'Message moved',
+    'Messaggio eliminato': 'Message deleted',
+    'I messaggi verranno eliminati per sempre e non potrai recuperarli.': 'The messages will be deleted forever and cannot be recovered.',
   }, [
+    [/^(\d+) selezionati$/, '$1 selected'], [/^(\d+) messaggi archiviati$/, '$1 messages archived'],
+    [/^(\d+) messaggi spostati$/, '$1 messages moved'], [/^(\d+) messaggi eliminati$/, '$1 messages deleted'],
+    [/^Eliminare definitivamente (\d+) messaggi\?$/, 'Delete $1 messages forever?'],
     [/^(\d+) nuovi messaggi$/, '$1 new messages'],
     [/^Indirizzo non valido: (.+)$/, 'Invalid address: $1'],
     [/^Nuovo tentativo tra (\d+) s$/, 'Retrying in $1s'],

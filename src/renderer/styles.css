@@ -241,6 +241,7 @@ body.show-labels .svc-label { display: block; }
   display: grid; place-items: center;
 }
 .mute-flag svg { width: 11px; height: 11px; }
+.mute-flag.snoozed { color: var(--muted); }
 @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
 
 .add-item .svc-icon {
@@ -385,6 +386,7 @@ body.has-findbar .webviews { top: 46px; }
 }
 .inbox-item:not(.unread) .ib-title { font-weight: 500; color: var(--muted); }
 .inbox-item .ib-flag { font-size: 10px; color: #f59e0b; margin-left: 4px; }
+.inbox-item .ib-flag.rule { color: var(--accent); font-weight: 600; }
 .inbox-item .icon-btn { width: 24px; height: 24px; opacity: 0; flex: none; align-self: center; }
 .inbox-item .icon-btn svg { width: 14px; height: 14px; }
 .inbox-item:hover .icon-btn { opacity: 1; }
@@ -512,7 +514,11 @@ input[type=color] { width: 44px; height: 34px; padding: 2px; border: 1px solid v
 .toggle-row {
   display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--border);
 }
-.toggle-row:last-child { border-bottom: 0; }
+.toggle-row:last-child, .rule-row:last-child { border-bottom: 0; }
+.rule-row { padding: 11px 0; border-bottom: 1px solid var(--border); }
+.rule-row .tr-title { font-weight: 600; }
+.rule-row .tr-desc { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.rule-row .rule-input { width: 100%; min-height: 64px; font-family: inherit; font-size: 13px; }
 .toggle-row .tr-text { flex: 1; }
 .toggle-row .tr-title { font-weight: 600; }
 .toggle-row .tr-desc { font-size: 12px; color: var(--muted); }

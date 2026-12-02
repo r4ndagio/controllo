@@ -195,3 +195,14 @@
 .ai-action { justify-content: flex-start; text-align: left; white-space: normal; border-color: var(--accent); }
 .ai-action span svg { width: 14px; height: 14px; }
 .ai-action.done { opacity: .6; border-color: var(--border); cursor: default; }
+
+/* ---- azioni rapide su posta e notifiche */
+.ai-quick-foot { display: contents; }
+.ai-quick-loading { display: flex; align-items: center; gap: 10px; padding: 18px 4px; color: var(--muted); }
+.ai-quick-tasks { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ai-quick-task { display: flex; align-items: center; gap: 8px; }
+.ai-quick-task input[type=checkbox] { accent-color: var(--accent); flex: none; }
+.ai-quick-task input[type=text] { flex: 1; min-width: 0; }
+.ai-quick-task input[type=date] { width: 150px; flex: none; }
+.ai-quick-reply { width: 100%; min-height: 200px; font-family: inherit; font-size: 13.5px; line-height: 1.5; }
+.ai-quick .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }

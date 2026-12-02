@@ -59,6 +59,13 @@
 .mail-row:hover { background: var(--surface-2); }
 .mail-row.active { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .mail-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: none; }
+.mail-pick { width: 16px; flex: none; display: flex; justify-content: center; }
+.mail-sel { display: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.mail-row:hover .mail-sel, .mail.selecting .mail-sel { display: block; }
+.mail-row:hover .mail-dot, .mail.selecting .mail-dot { display: none; }
+.mail.selecting .mail-row { user-select: none; }
+.mail-row.selected { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.mail-bulk { display: flex; align-items: center; gap: 2px; flex: none; }
 .mail-row.unread .mail-dot { background: var(--accent); }
 .mail-row-main { flex: 1; min-width: 0; }
 .mail-row-top { display: flex; align-items: center; gap: 6px; }

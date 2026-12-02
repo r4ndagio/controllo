@@ -77,6 +77,8 @@ account to create, no subscription and no telemetry.
 - **Unread badges** on each service, a total on the taskbar icon, and a dot on the system tray icon.
 - **Notification Center** (`Ctrl+Shift+N`): the history of every notification, grouped by day, with full-text search (matches are highlighted), filters per service and an *Unread* view. Suppressed notifications are kept and marked *silenced*. History stays on your PC, for 1 to 90 days.
 - **Do Not Disturb** in one click (`Ctrl+Shift+M`), per-service notification switches, silent notifications, and an option to hide sender and text. Mark a service as a priority to receive its enabled notifications during Do Not Disturb.
+- **Notification rules** (*Settings › Notifications › Rules*): **VIP contacts** and **important keywords** break through Do Not Disturb and paused services, while **muted words** keep matching notifications off your screen. Rule matches are labeled in the Notification Center.
+- **Pause a service**: right-click its icon and choose **Pause notifications for 1 hour** or **until 8:00 AM**. The icon shows when notifications resume, and missed notifications stay in the Notification Center.
 
 ### Icons
 
@@ -103,6 +105,7 @@ account to create, no subscription and no telemetry.
 - **Unified inbox** combines synced inbox messages from enabled, configured mail accounts. Switch between all accounts or a single mailbox, filter unread mail and read messages alongside the list. Open the original account to reply or manage the message.
 
 - A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, formatted signatures (several per account, with links and logo, default for new mail and for replies, switchable while writing), push for new mail with IMAP IDLE.
+- **Multi-select**: hover a message to show its checkbox, or use `Ctrl`+click, `Shift`+click, `X` and `Ctrl+A`. Then mark as read or unread, star, archive, move or delete all selected messages at once.
 - **Sign in with Google** through your browser: no passwords, no app passwords. Your Google calendars can be picked directly too (*Settings › Account e accessi*).
 - Presets for Gmail, iCloud, Yahoo, Libero, Virgilio, Aruba and any custom server (app passwords). HTML mail is shown in a sandbox with **remote images blocked** until you allow them. Passwords are encrypted on your PC and never reach the interface.
 
@@ -116,6 +119,7 @@ account to create, no subscription and no telemetry.
 
 - Chat panel (`Ctrl+Shift+A`) with **Claude, OpenAI, Gemini or Grok** via your API key, or your **subscription** through the official command-line tools you already have (Claude Code, Codex, Gemini CLI).
 - **"What did I miss?"**: a summary of your unread notifications with action items, also as a Today widget. CONTROLLO. asks for your consent before sending any notification text to an AI provider.
+- **AI actions on mail and notifications**: use the ✨ button in a message, or next to a notification in the Notification Center, to **create tasks** (with due dates when the message mentions them) or **suggest a reply**. You review and edit everything before it is saved or sent; mail replies open in the composer.
 - Keys are encrypted on your PC; chat history stays on this PC.
 
 ### Productivity
@@ -258,11 +262,8 @@ change it in *Settings › General › Interface language*.
 
 - [ ] macOS version
 - [ ] Signed installer (no more SmartScreen warning)
-- [ ] Notification rules: VIP contacts and keywords that break through Do Not Disturb
-- [ ] Snooze a service for an hour or until tomorrow
 - [ ] Scheduled focus hours
 - [ ] Quick replies and text snippets
-- [ ] Mail: multi-select
 
 Have an idea? [Open an issue](https://github.com/r4ndagio/controllo/issues).
 
