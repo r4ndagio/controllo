@@ -19,6 +19,22 @@ WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 140+ more, side by 
 
 </div>
 
+## Contents
+
+- [Highlights](#highlights)
+- [Features](#features)
+  - [Services and accounts](#services-and-accounts) · [Notifications](#notifications) · [Icons](#icons)
+  - [Today dashboard and calendar](#today-dashboard-and-calendar) · [Interactive tour](#interactive-tour) · [Mail](#mail)
+  - [Built-in browser and ad blocker](#built-in-browser-and-ad-blocker) · [AI assistant](#ai-assistant) · [Productivity](#productivity)
+  - [Organize](#organize) · [Sync between PCs](#sync-between-pcs) · [Privacy and security](#privacy-and-security) · [Everything else](#everything-else)
+- [Supported services](#supported-services)
+- [Install](#install)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Is it safe?](#is-it-safe) · [FAQ](#faq)
+- [Roadmap](#roadmap)
+- [Build from source](#build-from-source) · [Project layout](#project-layout)
+- [Credits](#credits) · [License](#license)
+
 CONTROLLO. puts every messaging, email and productivity web app you use in a single window, with a sidebar to jump
 between them, one place for all your notifications and one badge for everything you haven't read yet. Every service
 runs in its own isolated, persistent session, so you can sign in to **two WhatsApp numbers, three Gmail accounts and
@@ -28,10 +44,6 @@ It is a modern take on the "all-in-one messenger" idea (Franz, Ferdium, Rambox):
 account to create, no subscription and no telemetry.
 
 > 📸 Screenshots are coming soon.
-
-**Contents:** [Highlights](#highlights) · [Features](#features) · [Supported services](#supported-services) ·
-[Install](#install) · [Keyboard shortcuts](#keyboard-shortcuts) · [Is it safe?](#is-it-safe) · [FAQ](#faq) ·
-[Roadmap](#roadmap) · [Build from source](#build-from-source) · [Credits](#credits) · [License](#license)
 
 ## Highlights
 
