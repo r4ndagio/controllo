@@ -169,13 +169,11 @@ body.show-labels .service-item::before { top: calc(var(--icon-size) / 2 + 3px); 
   background: #444;
   position: relative;
 }
-.svc-icon.has-img { background: #fff; }
 .svc-icon img { width: 74%; height: 74%; object-fit: contain; }
-.svc-icon.custom-img img { width: 100%; height: 100%; object-fit: cover; }
 /* icone a pieno squircle */
 .svc-icon.full { background: transparent; }
 .svc-icon.full img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.svc-icon.favicon { background: #fff; }
+.svc-icon.full.intrinsic-icon img { object-fit: contain; }
 
 /* selettore icone */
 .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
@@ -662,7 +660,12 @@ kbd { background: var(--surface); border: 1px solid var(--border); border-bottom
 .update-controls .row { flex-wrap: wrap; }
 .update-controls [hidden] { display: none; }
 .tour-overlay { position: fixed; inset: 0; z-index: 450; overflow: hidden; }
-.tour-spot { position: absolute; border-radius: 12px; outline: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(15, 17, 30, .69); }
+.tour-mask { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tour-outline { fill: none; stroke: var(--accent); stroke-width: 2; }
+.tour-active .modal-overlay { background: transparent; backdrop-filter: none; }
+.tour-card { max-height: calc(100% - 24px); overflow: auto; }
+.tour-auto { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+.tour-auto input { accent-color: var(--accent); }
 .tour-card { position: absolute; width: min(390px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .tour-card h2 { margin: 5px 0 8px; }
 .tour-card p { color: var(--muted); line-height: 1.5; margin: 0 0 16px; }

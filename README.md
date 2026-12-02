@@ -7,7 +7,7 @@
 **Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
 WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 140+ more, side by side, each in its own private session.
 
-![Version](https://img.shields.io/badge/version-1.5.0-6d5dfc?style=flat)
+![Version](https://img.shields.io/badge/version-1.5.1-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
@@ -57,7 +57,7 @@ account to create, no subscription and no telemetry.
 - **Isolated sessions**: cookies and storage are separate for every service you add, and persist across restarts.
 - **Per-service settings**: name, address, icon and color, zoom, mute audio, forced dark theme, custom CSS, proxy.
 - **Hibernation**: load a service only when you open it, or hibernate it from the right-click menu to free memory. Services set to "load only when opened" hibernate on their own after 30 minutes in the background.
-- **Drag and drop** to reorder the sidebar; middle-click an icon to reload the service.
+- **Sidebar**: drag services to reorder them and middle-click to reload. Use **Settings → Sidebar** to choose which built-in feature buttons to show.
 
 ### Notifications
 
@@ -72,7 +72,7 @@ account to create, no subscription and no telemetry.
 - Pick a **style** for each service: *Color*, *Gradient*, *Light*, *Dark*, *Soft* or *Black & white*, all filling the whole squircle.
 - Choose the **original brand color**, one of the presets, or any color you like.
 - Prefer the original? Use the **website icon**, or **upload your own** image (PNG, JPG, WEBP or SVG).
-- Custom websites get the same styles with their initial.
+- Custom websites get the same styles with their initial. Website icons and uploaded images keep their proportions and original transparency.
 
 ### Today dashboard and calendar
 
@@ -84,11 +84,11 @@ account to create, no subscription and no telemetry.
 
 ### Interactive tour
 
-- Open **Interactive tour** from the welcome screen, About or `Ctrl+K`. The six-step tour opens the actual screens and highlights the controls for workspaces, services, Today, mail, notifications and updates.
+- The **Interactive tour** opens automatically on first use and highlights the relevant sidebar buttons and controls across ten steps. Choose **Do not show at startup** to skip future automatic launches. Open it again from the welcome screen, About or `Ctrl+K`.
 
 ### Mail
 
-- **Unified inbox** combines synced inbox messages from enabled, configured mail accounts. Filter by account or unread status, search by subject or sender, and open a message in its original mailbox.
+- **Unified inbox** combines synced inbox messages from enabled, configured mail accounts. Switch between all accounts or a single mailbox, filter unread mail and read messages alongside the list. Open the original account to reply or manage the message.
 
 - A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, formatted signatures (several per account, with links and logo, default for new mail and for replies, switchable while writing), push for new mail with IMAP IDLE.
 - **Sign in with Google** through your browser: no passwords, no app passwords. Your Google calendars can be picked directly too (*Settings › Account e accessi*).
