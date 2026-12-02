@@ -162,6 +162,8 @@ start with Windows and Do Not Disturb.
 3. Windows SmartScreen may warn you because the installer isn't code-signed yet: click **More info → Run anyway**.
 
 **Updating:** install the new version over the old one. Your services, sign-ins and settings are kept.
+The installed app checks for stable releases on GitHub at startup and every four hours.
+When an update is available, the app shows a prompt that opens the official release page.
 **Uninstalling:** *Settings › Apps › Installed apps › CONTROLLO › Uninstall*. Your data stays in `%APPDATA%\CONTROLLO`
 unless you delete that folder.
 
@@ -195,6 +197,7 @@ A fair question for an app that holds your chats and email. You don't have to ta
 
 - **No account, no server, no telemetry.** CONTROLLO. has no backend. Nothing about you or your usage is collected or sent anywhere.
 - **Network.** Apart from the services you add (which talk to their own servers, exactly as in a browser), the app contacts only:
+  - `api.github.com`, to check for CONTROLLO updates;
   - `t3.gstatic.com` (Google's favicon service), to fetch the icon of a website when you choose the *Website icon* style or add a custom site;
   - Google's dictionary download servers, the first time you enable spell check for a language (built into Chromium/Electron);
   - only if you use the related feature: your calendar's ICS link, `open-meteo.com` (the city you pick for the weather), the ad-block filter lists (EasyList, uBlock Origin lists on GitHub/CDNs, refreshed daily), your mail server (IMAP/SMTP), and the AI provider you connect (Anthropic, OpenAI, Google, xAI — or their official CLI tools, which talk to their own servers).

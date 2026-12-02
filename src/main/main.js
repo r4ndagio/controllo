@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const Store = require('./store');
 const { logoPNG } = require('./icon');
 const { createSync } = require('./sync');
+const { startUpdateChecks } = require('./updates');
 const I18N_EN = require('../renderer/i18n-en.js');
 
 // Nome mostrato all'utente. Il nome tecnico resta "CONTROLLO": Windows elimina i punti finali
@@ -1020,6 +1021,7 @@ app.whenReady().then(() => {
   loadFeatures();
   createWindow();
   applySettings();
+  startUpdateChecks({ app, net, dialog, shell, getWindow: () => win, translate: T });
 
   setInterval(() => sync.poll(), 60 * 1000);
   let lastFocusPoll = 0;
