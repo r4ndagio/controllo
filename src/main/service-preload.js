@@ -7,10 +7,17 @@
  */
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
+// In una finestra staccata non c'è una webview "ospite": i messaggi passano dal processo principale
+const DETACHED = process.argv.includes('--controllo-detached');
+const toHost = (channel, payload) => {
+  if (DETACHED) ipcRenderer.send('detached:host', channel, payload);
+  else ipcRenderer.sendToHost(channel, payload);
+};
+
 // ---------------------------------------------------------------- notifiche
 contextBridge.exposeInMainWorld('__controllo', {
   notify: (id, title, body, silent) => {
-    ipcRenderer.sendToHost('notification', {
+    toHost('notification', {
       id: Number(id) || 0,
       title: String(title || '').slice(0, 200),
       body: String(body || '').slice(0, 600),
@@ -201,7 +208,7 @@ function reportUnread() {
   const key = `${res.direct}|${res.indirect}`;
   if (key !== last) {
     last = key;
-    ipcRenderer.sendToHost('unread', res);
+    toHost('unread', res);
   }
 }
 setInterval(reportUnread, 2000);

@@ -4,10 +4,10 @@
 
 # CONTROLLO.
 
-**All your chats, email and work tools in one desktop app.**
+**Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
 WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 25+ more, side by side, each in its own private session.
 
-![Version](https://img.shields.io/badge/version-1.1.0-6d5dfc?style=flat)
+![Version](https://img.shields.io/badge/version-1.2.0-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
@@ -35,6 +35,11 @@ account to create, no subscription and no telemetry.
 
 ## Highlights
 
+- 🧭 **A real cockpit**: the **Today** dashboard with your agenda, unread messages, tasks, notifications and widgets.
+- 📬 **Built-in mail client** (IMAP/SMTP) and a fast **built-in browser** with an aggressive, adjustable **ad blocker** (popups and YouTube ads included).
+- 🤖 **AI assistant** with your API key (Claude, OpenAI, Gemini, Grok) or your existing subscription (Claude Code, Codex, Gemini CLI).
+- 📝 **Notes, quick capture from any app, clipboard history and Focus/Pomodoro**, all one shortcut away; **universal search** with Ctrl+K.
+- 🪟 **Split view** for two services side by side, and **separate windows** for any service.
 - 🧩 **30+ services ready to go**, plus any website you want and self-hosted servers (Mattermost, Rocket.Chat, Nextcloud, Jira…).
 - 👥 **True multi-account**: every service has its own sandboxed session.
 - 🔔 **Native notifications** with the service's own logo, and a **Notification Center** that keeps them all, even the ones you missed in Do Not Disturb.
@@ -69,11 +74,43 @@ account to create, no subscription and no telemetry.
 - Prefer the original? Use the **website icon**, or **upload your own** image (PNG, JPG, WEBP or SVG).
 - Custom websites get the same styles with their initial.
 
+### Today dashboard and calendar
+
+- **Today** (`Ctrl+Shift+O`): a greeting, your **upcoming meetings** with a countdown and a **Join** button (Meet, Teams, Zoom, Webex…), unread messages per service, tasks, the latest notifications and every widget, in a layout you can rearrange.
+- **Calendar**: connect Google, Outlook or iCloud calendars with their private ICS link (no account permissions needed). Recurring events, reminders before meetings, optional **Do Not Disturb during meetings**. Calendar links are stored encrypted on your PC.
+- **Widgets**: world clocks, weather (open-meteo), system status (CPU, RAM, battery, network), Focus, pinned notes, AI summary, blocked ads.
+
+### Mail
+
+- A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, signatures, push for new mail with IMAP IDLE.
+- Presets for Gmail, iCloud, Yahoo, Libero, Virgilio, Aruba and any custom server (app passwords). HTML mail is shown in a sandbox with **remote images blocked** until you allow them. Passwords are encrypted on your PC and never reach the interface.
+
+### Built-in browser and ad blocker
+
+- A fast **tabbed browser** as a service: omnibox with local suggestions, bookmarks (with bar and folders), history, downloads, find in page, per-site zoom, tab restore, and **automatic tab sleeping** to save memory.
+- **Import** bookmarks and history from Chrome, Edge, Brave, Opera, Vivaldi and Firefox (cookies from Firefox only: Chromium browsers protect them so no other app can read them).
+- **Ad blocker** with four levels (Off, Standard, Aggressive, Max) using uBlock Origin–compatible lists: ads, trackers, cookie banners, annoyances, **popups and unwanted new tabs**, and **YouTube video ads**. Per-site allowlist, statistics, optional blocking inside your services too.
+
+### AI assistant
+
+- Chat panel (`Ctrl+Shift+A`) with **Claude, OpenAI, Gemini or Grok** via your API key, or your **subscription** through the official command-line tools you already have (Claude Code, Codex, Gemini CLI).
+- **"What did I miss?"**: a summary of your unread notifications with action items, also as a Today widget. CONTROLLO. asks for your consent before sending any notification text to an AI provider.
+- Keys are encrypted on your PC; chat history stays on this PC.
+
+### Productivity
+
+- **Notes** (`Ctrl+Shift+E`): Markdown notes with live preview, checklists, pinning and colors, synced between your PCs; turn lines into tasks.
+- **Quick capture** (`Ctrl+Alt+Space`, from **any** program): a tiny window to save a task or a note without leaving what you're doing.
+- **Clipboard history** (`Ctrl+Shift+V`): your last 50 copies (text and images), searchable and pinnable; never synced, paused while locked.
+- **Focus / Pomodoro** (`Ctrl+Shift+F`): a timer that turns on Do Not Disturb and shows you what arrived when it ends.
+- **Universal search** (`Ctrl+K`): services, commands, notifications, tasks, notes, mail, bookmarks, history, clipboard and events in one box.
+
 ### Organize
 
 - **Workspaces**: group services (Work, Personal…) and switch with `Ctrl+Alt+1…9`. Services in other workspaces can keep running or hibernate.
+- **Split view**: right-click a service › *Show side by side* to see two services at once, with a draggable divider.
+- **Separate windows**: right-click › *Open in a separate window* (optionally always on top); notifications and unread counts keep flowing into CONTROLLO.
 - **Tasks**: a side panel to jot down to-dos while you chat (`Ctrl+T`).
-- **Quick search** (`Ctrl+K`): jump to any service or run any command from the keyboard.
 - **Find in page** (`Ctrl+F`), spell check in 10 languages, zoom per service.
 
 ### Sync between PCs
@@ -158,7 +195,9 @@ A fair question for an app that holds your chats and email. You don't have to ta
 - **No account, no server, no telemetry.** CONTROLLO. has no backend. Nothing about you or your usage is collected or sent anywhere.
 - **Network.** Apart from the services you add (which talk to their own servers, exactly as in a browser), the app contacts only:
   - `t3.gstatic.com` (Google's favicon service), to fetch the icon of a website when you choose the *Website icon* style or add a custom site;
-  - Google's dictionary download servers, the first time you enable spell check for a language (built into Chromium/Electron).
+  - Google's dictionary download servers, the first time you enable spell check for a language (built into Chromium/Electron);
+  - only if you use the related feature: your calendar's ICS link, `open-meteo.com` (the city you pick for the weather), the ad-block filter lists (EasyList, uBlock Origin lists on GitHub/CDNs, refreshed daily), your mail server (IMAP/SMTP), and the AI provider you connect (Anthropic, OpenAI, Google, xAI — or their official CLI tools, which talk to their own servers).
+- **Keys and passwords** (AI keys, mail passwords, calendar links, sync password) are encrypted with Windows DPAPI in the main process and never shown back to the interface.
 - **Isolation.** Each service runs in a sandboxed web view with context isolation and no access to your files or to Node.js. Services can't see each other's cookies or storage.
 - **Your data stays on your PC** in `%APPDATA%\CONTROLLO`: the configuration, the notification history and each service's session.
 - **Lock password** is stored only as a salted PBKDF2 hash (150,000 iterations), checked in the main process, with a delay after each wrong attempt.
@@ -194,8 +233,8 @@ change it in *Settings › General › Interface language*.
 - [ ] Notification rules: VIP contacts and keywords that break through Do Not Disturb
 - [ ] Snooze a service for an hour or until tomorrow
 - [ ] Scheduled focus hours
-- [ ] Split view: two services side by side
 - [ ] Quick replies and text snippets
+- [ ] Mail: multi-select and unified inbox across accounts
 
 Have an idea? [Open an issue](https://github.com/r4ndagio/controllo/issues).
 
@@ -236,8 +275,12 @@ src/main/icon.js             app logo, drawn in code
 src/renderer/                interface (vanilla HTML/CSS/JS, no build step)
 src/renderer/i18n*.js        English translation and language switching
 src/renderer/brand-icons.js  vector service logos (generated)
-scripts/                     icon generators and the build hook that names the executable
+src/main/features/           main-process part of each feature (mail, AI, browser, adblock, today, notes…)
+src/renderer/features/       interface part of each feature, loaded automatically
+scripts/                     syntax check, icon generators and the build hook that names the executable
 ```
+
+Want to add a feature? Each one is a self-contained module: see [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Credits
 

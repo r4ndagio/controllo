@@ -194,10 +194,20 @@
     'Ricarica CONTROLLO.': 'Reload CONTROLLO.', 'Aiuto': 'Help', 'Informazioni su CONTROLLO.': 'About CONTROLLO.',
     'Scegli la cartella di sincronizzazione (es. OneDrive)': 'Choose the sync folder (e.g. OneDrive)', 'Esporta configurazione': 'Export configuration',
     'Importa configurazione': 'Import configuration',
+    // ---- vista affiancata, finestre separate, funzioni aggiuntive
+    'Sempre in primo piano': 'Always on top', 'Riporta in CONTROLLO.': 'Move back to CONTROLLO.',
+    'Chiudi vista affiancata': 'Close split view', 'Affianca al servizio aperto': 'Show side by side with the open service',
+    'Riporta nella finestra principale': 'Move back to the main window', 'Apri in finestra separata': 'Open in a separate window',
+    'Mostra finestra': 'Show window', 'Riporta qui': 'Move back here', 'Impossibile aprire la finestra': "Couldn't open the window",
+    'Le notifiche e i messaggi non letti continuano ad arrivare qui.': 'Notifications and unread counts keep arriving here.',
+    'Trascina per ridimensionare · doppio clic per centrare': 'Drag to resize · double-click to center',
+    'Strumenti': 'Tools', 'Cerca servizi, notifiche, note, comandi…': 'Search services, notifications, notes, commands…',
+    'Posta': 'Mail', 'Browser': 'Browser', 'Appunto rapido (da qualsiasi programma)': 'Quick capture (from any program)',
   };
 
   // testi con parti variabili: [espressione, sostituzione]
   const PATTERNS = [
+    [/^(.+) è in una finestra separata$/, '$1 is in a separate window'],
     [/^Area di lavoro: Tutti i servizi$/, 'Workspace: All services'], [/^Area di lavoro: (.+)$/, 'Workspace: $1'],
     [/^Proxy non valido per (.+)$/, 'Invalid proxy for $1'], [/^Errore di rete \((.+)\)$/, 'Network error ($1)'],
     [/^(.+) è disattivato$/, '$1 is disabled'], [/^Caricamento di (.+)…$/, 'Loading $1…'],
@@ -241,7 +251,13 @@
     return s.replace(key, () => out);
   }
 
-  const api = { EN, PATTERNS, tr };
+  /** le funzioni aggiuntive registrano qui le proprie traduzioni */
+  function extend(dict = {}, patterns = []) {
+    Object.assign(EN, dict);
+    for (const p of patterns) if (Array.isArray(p) && p[0] instanceof RegExp) PATTERNS.unshift(p);
+  }
+
+  const api = { EN, PATTERNS, tr, extend };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.I18N_EN = api;
 }(typeof window !== 'undefined' ? window : globalThis));

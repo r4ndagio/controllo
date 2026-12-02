@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>CONTROLLO.</title>
+  <link rel="stylesheet" href="capture.css">
+</head>
+<body>
+  <div class="cap" id="cap">
+    <div class="cap-row">
+      <span class="cap-logo" aria-hidden="true"></span>
+      <input id="cap-input" type="text" maxlength="4000" autocomplete="off" spellcheck="true">
+      <div class="cap-toggle" role="radiogroup">
+        <button id="cap-task" type="button" role="radio" class="on"></button>
+        <button id="cap-note" type="button" role="radio"></button>
+      </div>
+    </div>
+    <div class="cap-foot">
+      <span id="cap-hint" class="cap-hint"></span>
+      <span id="cap-status" class="cap-status"></span>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
