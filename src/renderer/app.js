@@ -1,5 +1,14 @@
 'use strict';
 /* global RECIPES */
+// Rete di sicurezza: append/replaceChildren non devono mai mostrare "null", "undefined" o "false"
+// come testo quando un elemento facoltativo manca (errore già capitato più volte).
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+  for (const m of ['append', 'prepend', 'replaceChildren']) {
+    const orig = proto[m];
+    proto[m] = function (...nodes) { return orig.apply(this, nodes.filter((n) => n !== null && n !== undefined && n !== false)); };
+  }
+}
+
 (() => {
   const api = window.controllo;
 
@@ -2283,8 +2292,16 @@
       showView, hideView, currentView: () => currentView,
       togglePanel, closePanel, openPanel: (id) => { if (openPanelId !== id) togglePanel(id); },
       openSettings: (tab) => openSettings(tab),
-      openPalette: () => openPalette(),
+      openPalette: (query) => {
+        openPalette();
+        if (query) { const i = $('.palette input'); if (i) { i.value = String(query).slice(0, 200); i.dispatchEvent(new Event('input')); } }
+      },
       openFind: () => openFind(),
+      openInbox: () => { if (!S.settings.inboxOpen) toggleInbox(); },
+      openTodos: () => { if (!S.settings.todosOpen) toggleTodos(); },
+      markRead: (serviceId) => markInboxRead((n) => !serviceId || n.serviceId === serviceId),
+      runCommand: (id) => runCommand(id),
+      hasCommand: (id) => FX.commands.some((c) => c.id === id),
       addService: (recipeId) => { const rec = RECIPES.find((r) => r.id === recipeId); if (rec) openServiceEditor(null, rec); else openAddService(); },
       refreshChrome: () => renderFeatureButtons(),
       info: () => ({ ...(S.info || {}) }),

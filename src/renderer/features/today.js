@@ -285,7 +285,7 @@
     h('span', { class: 'today-row-main' }, h('span', { class: 'today-row-title', 'data-no-i18n': '' }, s.name),
       !u.direct && u.indirect ? h('span', { class: 'today-row-sub' }, 'menzioni o attività') : null),
     u.direct ? h('span', { class: 'today-pill', 'data-no-i18n': '' }, u.direct > 999 ? '999+' : u.direct.toLocaleString(loc())) : h('span', { class: 'today-dot-ind' })))),
-    rows.length > 8 ? h('div', { class: 'today-more' }, `+${rows.length - 8} altri`) : null);
+    ...(rows.length > 8 ? [h('div', { class: 'today-more' }, `+${rows.length - 8} altri`)] : []));
   }
 
   const taskState = new WeakMap();

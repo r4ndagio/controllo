@@ -211,6 +211,9 @@ async function streamChat(fetch, opts) {
   if (!messages.length) throw new AiError('Scrivi un messaggio.', { code: 'empty' });
   const maxTokens = Math.max(256, Math.min(64000, Number(opts.maxTokens) || 8000));
   const temp = Number.isFinite(opts.temperature) ? Math.max(0, Math.min(2, opts.temperature)) : null;
+  // livello di ragionamento: '' (predefinito del modello) | 'low' | 'medium' | 'high'
+  const effort = ['low', 'medium', 'high'].includes(opts.reasoning) ? opts.reasoning : '';
+  const BUDGET = { low: 2048, medium: 8192, high: 24576 };
   let text = '';
   let note = '';
   const emit = (t) => { if (t) { text += t; onText(t); } };
@@ -228,6 +231,7 @@ async function streamChat(fetch, opts) {
     if (provider === 'anthropic') {
       const body = { model, max_tokens: maxTokens, messages, stream: true };
       if (system) body.system = system;
+      if (effort) { body.thinking = { type: 'enabled', budget_tokens: BUDGET[effort] }; body.max_tokens = Math.max(maxTokens, BUDGET[effort] + 4096); }
       const headers = { 'x-api-key': key, 'anthropic-version': '2023-06-01' };
       const useFallback = FALLBACK_MODELS.has(model);
       let res = await post('https://api.anthropic.com/v1/messages', useFallback ? { ...headers, 'anthropic-beta': 'server-side-fallback-2026-07-01' } : headers,
@@ -251,6 +255,7 @@ async function streamChat(fetch, opts) {
       const body = { model, input: messages, stream: true, store: false, max_output_tokens: maxTokens };
       if (system) body.instructions = system;
       if (temp !== null && !reasoningOpenAI(model)) body.temperature = temp;
+      if (effort && reasoningOpenAI(model)) body.reasoning = { effort };
       const res = await post('https://api.openai.com/v1/responses', { Authorization: `Bearer ${key}` }, body);
       if (!res.ok) throw await httpError(res, provider);
       await readSSE(res, (ev, d) => {
@@ -266,6 +271,7 @@ async function streamChat(fetch, opts) {
     } else if (provider === 'xai') {
       const body = { model, messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages], stream: true, max_tokens: maxTokens };
       if (temp !== null) body.temperature = temp;
+      if (effort && /mini/i.test(model)) body.reasoning_effort = effort === 'medium' ? 'low' : effort;
       const res = await post('https://api.x.ai/v1/chat/completions', { Authorization: `Bearer ${key}` }, body);
       if (!res.ok) throw await httpError(res, provider);
       await readSSE(res, (ev, d) => {
@@ -280,7 +286,7 @@ async function streamChat(fetch, opts) {
     } else if (provider === 'gemini') {
       const body = {
         contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-        generationConfig: { maxOutputTokens: maxTokens, ...(temp !== null ? { temperature: temp } : {}) },
+        generationConfig: { maxOutputTokens: maxTokens, ...(temp !== null ? { temperature: temp } : {}), ...(effort ? { thinkingConfig: { thinkingBudget: BUDGET[effort] } } : {}) },
       };
       if (system) body.systemInstruction = { parts: [{ text: system }] };
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
