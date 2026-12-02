@@ -1,13 +1,18 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = new Set(['menu', 'activate-service', 'lock', 'window-focus', 'sync-remote']);
+const EVENTS = new Set(['menu', 'activate-service', 'lock', 'window-focus', 'sync-remote', 'detached-msg', 'detached-closed']);
+const isFeat = (ch) => typeof ch === 'string' && /^feat:[a-z0-9-]+:[a-z0-9:-]+$/i.test(ch);
 
 contextBridge.exposeInMainWorld('controllo', {
   getState: () => ipcRenderer.invoke('state:get'),
   saveState: (state) => ipcRenderer.send('state:save', state),
   prepareService: (id, opts) => ipcRenderer.invoke('service:prepare', id, opts),
   clearServiceData: (id) => ipcRenderer.invoke('service:clear', id),
+  detachService: (id, opts) => ipcRenderer.invoke('service:detach', id, opts),
+  attachService: (id) => ipcRenderer.send('service:attach', id),
+  navService: (wcId, action) => ipcRenderer.invoke('service:nav', wcId, action),
+  focusDetached: (id, notifId) => ipcRenderer.send('service:detached-focus', id, notifId),
   notify: (n) => ipcRenderer.send('notify', n),
   setBadge: (b) => ipcRenderer.send('badge', b),
   lock: {
@@ -32,6 +37,17 @@ contextBridge.exposeInMainWorld('controllo', {
   on: (channel, cb) => {
     if (!EVENTS.has(channel)) return;
     ipcRenderer.on(channel, (_e, ...args) => cb(...args));
+  },
+  // ---- funzioni aggiuntive: solo canali "feat:<nome>:…"
+  features: () => ipcRenderer.invoke('app:features'),
+  setLocked: (v) => ipcRenderer.send('app:locked', !!v),
+  invoke: (channel, ...args) => (isFeat(channel) ? ipcRenderer.invoke(channel, ...args) : Promise.reject(new Error('Canale non consentito'))),
+  send: (channel, ...args) => { if (isFeat(channel)) ipcRenderer.send(channel, ...args); },
+  onMain: (channel, cb) => {
+    if (!isFeat(channel)) return () => {};
+    const fn = (_e, ...args) => cb(...args);
+    ipcRenderer.on(channel, fn);
+    return () => ipcRenderer.removeListener(channel, fn);
   },
   platform: process.platform,
 });

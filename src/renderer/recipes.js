@@ -33,5 +33,8 @@ window.RECIPES = [
   { id: 'rocketchat', name: 'Rocket.Chat', url: '', color: '#F5455C', category: 'Lavoro', needsUrl: true, placeholder: 'https://tuoteam.rocket.chat' },
   { id: 'nextcloud', name: 'Nextcloud Talk', url: '', color: '#0082C9', category: 'Lavoro', needsUrl: true, placeholder: 'https://cloud.tuaazienda.it/apps/spreed' },
   { id: 'zulip', name: 'Zulip', url: '', color: '#6492FE', category: 'Lavoro', needsUrl: true, placeholder: 'https://tuoteam.zulipchat.com' },
+  // servizi nativi (non pagine web): l'URL è solo un segnaposto
+  { id: 'mail', name: 'Posta', kind: 'mail', url: 'https://mail.controllo.local/', color: '#6D5DFC', category: 'Email' },
+  { id: 'browser', name: 'Browser', kind: 'browser', url: 'https://browser.controllo.local/', color: '#0EA5E9', category: 'Altro' },
   { id: 'custom', name: 'Sito personalizzato', url: '', color: '#64748B', category: 'Altro', needsUrl: true, placeholder: 'https://…', custom: true },
 ];

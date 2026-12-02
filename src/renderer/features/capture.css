@@ -1,0 +1,6 @@
+/* Appunto rapido: scheda delle impostazioni */
+.capture-key { min-width: 190px; justify-content: center; font-family: Consolas, "Cascadia Code", monospace; font-size: 12.5px; }
+.capture-key.rec { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(109, 93, 252, .2); color: var(--accent); }
+.capture-msg.ok { color: var(--ok); }
+.capture-msg.err { color: var(--danger); }
+.capture-help { color: var(--muted); margin: 0 0 8px; font-size: 13px; }

@@ -14,6 +14,10 @@ const FILE_NAME = 'CONTROLLO-sync.ctl';
 const FORMAT = 1;
 // impostazioni che restano diverse su ogni PC
 const LOCAL_ONLY = ['launchAtStartup', 'startMinimized', 'hardwareAcceleration', 'todosOpen', 'inboxOpen', 'dnd'];
+// dati delle funzioni aggiuntive (store "feat") che viaggiano tra i PC; tutto il resto resta locale
+// (es. la cronologia degli appunti non lascia mai il PC)
+// ("ai" resta locale: la cronologia delle chat può contenere il testo delle notifiche)
+const SYNC_FEAT = ['notes', 'calendar', 'today', 'widgets', 'browser', 'adblock', 'focus', 'mail'];
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 const hashOf = (obj) => crypto.createHash('sha256').update(JSON.stringify(obj)).digest('hex');
@@ -68,6 +72,7 @@ function createSync({ store, safeStorage, defaultSettings, onRemoteChange }) {
       services: store.get('services') || [],
       workspaces: store.get('workspaces') || [],
       todos: store.get('todos') || [],
+      feat: Object.fromEntries(SYNC_FEAT.filter((k) => (store.get('feat') || {})[k] !== undefined).map((k) => [k, store.get('feat')[k]])),
     };
   }
 
@@ -108,6 +113,11 @@ function createSync({ store, safeStorage, defaultSettings, onRemoteChange }) {
     store.data.workspaces = Array.isArray(data.workspaces) ? data.workspaces : [];
     store.data.todos = Array.isArray(data.todos) ? data.todos : [];
     store.data.settings = { ...defaultSettings, ...(data.settings || {}), ...keep };
+    if (data.feat && typeof data.feat === 'object') {
+      const feat = { ...(store.data.feat || {}) };
+      for (const k of SYNC_FEAT) if (data.feat[k] !== undefined) feat[k] = data.feat[k];
+      store.data.feat = feat;
+    }
     if (store.data.activeService && !services.some((s) => s.id === store.data.activeService)) store.data.activeService = services[0]?.id || null;
     if (store.data.activeWorkspace && !store.data.workspaces.some((w) => w.id === store.data.activeWorkspace)) store.data.activeWorkspace = null;
   }

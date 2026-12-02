@@ -1,0 +1,94 @@
+/* Importa dal browser – procedura guidata */
+.bimp-modal .modal { width: min(560px, 100%); }
+.bimp-modal .modal.size-sm { width: min(440px, 100%); }
+.bimp { display: flex; flex-direction: column; gap: 14px; min-height: 300px; }
+
+.bimp-steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.bimp-steps li { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+.bimp-steps li.cur { color: var(--text); font-weight: 600; border-color: var(--accent); }
+.bimp-steps li.done { color: var(--text); border-color: var(--accent); }
+.bimp-dot { width: 20px; height: 20px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+.bimp-steps li.cur .bimp-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bimp-steps li.done .bimp-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bimp-dot svg { width: 12px; height: 12px; }
+
+.bimp-pane { display: flex; flex-direction: column; gap: 12px; }
+.bimp-h { margin: 2px 0 0; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+.bimp-from { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.bimp-from .bimp-badge { width: 20px; height: 20px; font-size: 11px; border-radius: 6px; }
+.bimp-sub { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
+.bimp-list { display: flex; flex-direction: column; gap: 8px; }
+
+.bimp-option, .bimp-check, .bimp-res {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--text);
+  padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2);
+}
+.bimp-option { cursor: pointer; transition: border-color .12s, background .12s; }
+.bimp-option:hover { border-color: var(--accent); }
+.bimp-option.on { border-color: var(--accent); background: rgba(109, 93, 252, .10); }
+.bimp-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bimp-badge { width: 32px; height: 32px; flex: none; border-radius: 9px; display: inline-grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; }
+.bimp-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bimp-opt-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.bimp-opt-desc { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.bimp-radio { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--border); }
+.bimp-option.on .bimp-radio { border-color: var(--accent); box-shadow: inset 0 0 0 4px var(--surface-2); background: var(--accent); }
+
+.bimp-check { cursor: pointer; }
+.bimp-check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+.bimp-check.off { cursor: default; }
+.bimp-check.off .bimp-opt-title, .bimp-check.off .bimp-check-ico { opacity: .6; }
+.bimp-check-ico, .bimp-res-ico2 { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.bimp-check-ico svg, .bimp-res-ico2 svg, .bimp-res-ico svg { width: 100%; height: 100%; }
+.bimp-count { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+.bimp-note { font-size: 12px; color: var(--text); margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .35); }
+
+.bimp-privacy { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--muted); padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.bimp-privacy > span:first-child { width: 18px; height: 18px; flex: none; color: var(--ok, #22c55e); }
+.bimp-privacy svg { width: 100%; height: 100%; }
+.card .bimp-privacy { background: var(--surface); margin-bottom: 4px; }
+.bimp-target select { width: 100%; }
+
+.bimp-loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 24px 4px; justify-content: center; }
+.bimp-spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: bimp-spin .8s linear infinite; }
+.bimp-spin.big { width: 34px; height: 34px; border-width: 3px; }
+@keyframes bimp-spin { to { transform: rotate(360deg); } }
+
+.bimp-running { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 30px 10px; }
+.bimp-run-label { color: var(--muted); }
+.bimp-bar { width: min(340px, 100%); height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; position: relative; }
+.bimp-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .2s; }
+.bimp-bar.indet span { width: 35%; position: absolute; animation: bimp-slide 1.2s ease-in-out infinite; }
+@keyframes bimp-slide { from { left: -35%; } to { left: 100%; } }
+
+.bimp-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 8px 4px 4px; }
+.bimp-done h3 { margin: 4px 0 0; font-size: 16px; }
+.bimp-big-ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; padding: 11px; background: var(--surface-2); color: var(--accent); }
+.bimp-big-ico.ok { background: rgba(34, 197, 94, .14); color: var(--ok, #22c55e); }
+.bimp-big-ico.warn { background: rgba(245, 158, 11, .14); color: #d97706; }
+.bimp-big-ico.err { background: rgba(239, 68, 68, .14); color: var(--danger); }
+.bimp-big-ico svg { width: 100%; height: 100%; }
+
+.bimp-res { align-items: flex-start; }
+.bimp-res-ico { width: 20px; height: 20px; flex: none; border-radius: 50%; padding: 3px; margin-top: 1px; }
+.bimp-res-ico2 { margin-top: 1px; }
+.bimp-res.ok .bimp-res-ico { background: rgba(34, 197, 94, .16); color: var(--ok, #22c55e); }
+.bimp-res.warn .bimp-res-ico { background: rgba(245, 158, 11, .16); color: #d97706; }
+.bimp-res.skip .bimp-res-ico { background: var(--surface); color: var(--muted); }
+.bimp-res.skip .bimp-opt-title { color: var(--muted); }
+
+.bimp-foot { display: flex; gap: 8px; align-items: center; width: 100%; }
+.bimp-foot .spacer { flex: 1; }
+.bimp-foot .btn span { display: inline-flex; width: 15px; height: 15px; }
+.bimp-foot .btn span svg { width: 100%; height: 100%; }
+
+.bimp-intro { margin: 0 0 12px; }
+.bimp-found { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.bimp-found .bimp-loading { padding: 8px 0; justify-content: flex-start; }
+.bimp-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.bimp-chip:hover { border-color: var(--accent); }
+.bimp-chip .bimp-badge { width: 24px; height: 24px; font-size: 12px; border-radius: 50%; }
+.bimp-actions { gap: 10px; align-items: center; }
+.bimp-actions .btn span { display: inline-flex; width: 15px; height: 15px; }
+.bimp-actions .btn span svg { width: 100%; height: 100%; }
+@media (max-width: 520px) { .bimp-steps li > span:last-child { display: none; } }

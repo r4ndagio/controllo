@@ -1,0 +1,59 @@
+/* Blocco pubblicità */
+.adblock-settings { display: flex; flex-direction: column; }
+
+.adblock-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 6px; }
+.adblock-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.adblock-stat.main { background: linear-gradient(135deg, rgba(109, 93, 252, .14), rgba(109, 93, 252, .04)); border-color: rgba(109, 93, 252, .35); }
+.adblock-stat-n { font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.adblock-stat.main .adblock-stat-n { color: var(--accent); }
+.adblock-stat-l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.adblock-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.adblock-level {
+  display: flex; align-items: flex-start; gap: 12px; text-align: left; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 1.5px solid var(--border); border-radius: 14px;
+  padding: 12px 14px; font: inherit; transition: border-color .15s, background .15s;
+}
+.adblock-level:hover { border-color: rgba(109, 93, 252, .5); }
+.adblock-level:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(109, 93, 252, .35); }
+.adblock-level.on { border-color: var(--accent); background: rgba(109, 93, 252, .1); }
+.adblock-level-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+.adblock-level-icon svg { width: 20px; height: 20px; }
+.adblock-level.on .adblock-level-icon { color: var(--accent); border-color: rgba(109, 93, 252, .4); }
+.adblock-level-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.adblock-level-title { font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adblock-level-desc { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.adblock-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-radius: 999px; padding: 2px 7px; }
+
+.adblock-hint { margin: 0 0 10px; }
+.adblock-allow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.adblock-host { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
+.adblock-x { width: 20px; height: 20px; padding: 0; }
+.adblock-x svg { width: 12px; height: 12px; }
+.adblock-empty { margin: 4px 0 10px; }
+.adblock-add input { flex: 1; min-width: 0; }
+
+.adblock-svcs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 12px; }
+
+.adblock-kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }
+.adblock-kv > span { color: var(--muted); }
+.adblock-kv b { font-weight: 600; text-align: right; }
+.adblock-err { color: var(--danger); margin-top: 4px; }
+.adblock-actions { margin-top: 10px; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* widget */
+.adblock-widget {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; padding: 4px 2px;
+}
+.adblock-widget-icon { width: 26px; height: 26px; color: var(--accent); margin-bottom: 4px; }
+.adblock-widget-icon.lv-off { color: var(--muted); }
+.adblock-widget-icon svg { width: 100%; height: 100%; }
+.adblock-widget-n { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.adblock-widget-l { font-size: 12px; font-weight: 600; }
+.adblock-widget-sub { font-size: 11px; color: var(--muted); }
+
+@media (max-width: 720px) {
+  .adblock-levels { grid-template-columns: minmax(0, 1fr); }
+  .adblock-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

@@ -1,0 +1,63 @@
+:root {
+  --accent: #6d5dfc;
+  --accent-2: #a855f7;
+  --surface: #ffffff;
+  --surface-2: #f0f1f6;
+  --border: #e2e4ec;
+  --text: #171923;
+  --muted: #6b7085;
+  --ok: #16a34a;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --surface: #1c1d26;
+  --surface-2: #242632;
+  --border: #343747;
+  --text: #e9eaf2;
+  --muted: #9497aa;
+  --ok: #4ade80;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body {
+  font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--text); padding: 10px 16px 20px; user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+.cap {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 12px 30px -10px rgba(10, 10, 30, .45), 0 2px 6px rgba(10, 10, 30, .12);
+  padding: 10px 12px 8px 14px; height: 100%; display: flex; flex-direction: column; justify-content: space-between;
+  animation: pop .14s cubic-bezier(.2, .9, .3, 1.2);
+}
+.cap.saved { border-color: var(--ok); }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+.cap-row { display: flex; align-items: center; gap: 10px; }
+.cap-logo {
+  width: 26px; height: 26px; flex: none; border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  -webkit-mask: none;
+  position: relative;
+}
+.cap-logo::after {
+  content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 3px solid #fff; border-right-color: transparent;
+}
+#cap-input {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text);
+  font: inherit; font-size: 17px; padding: 6px 2px;
+}
+#cap-input::placeholder { color: var(--muted); }
+.cap-toggle { display: flex; background: var(--surface-2); border-radius: 9px; padding: 2px; flex: none; }
+.cap-toggle button {
+  border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600;
+  padding: 4px 10px; border-radius: 7px; cursor: pointer;
+}
+.cap-toggle button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.cap-foot { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); padding-left: 36px; }
+.cap-hint kbd {
+  font: inherit; font-size: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px;
+}
+.cap-hint .sep { margin: 0 6px; opacity: .6; }
+.cap-status { color: var(--ok); font-weight: 600; }
+.cap-status.warn { color: var(--muted); font-weight: 400; }

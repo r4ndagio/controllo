@@ -68,6 +68,7 @@
     inbox: P('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'),
     checkAll: P('<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>'),
     cloud: P('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>'),
+    columns: P('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/>'),
   };
 
   const LOGO_SVG = `<svg class="logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -101,7 +102,7 @@
       api.saveState({
         settings: S.settings, services: S.services, workspaces: S.workspaces,
         activeWorkspace: S.activeWorkspace, activeService: S.activeService, todos: S.todos,
-        notifHistory: S.notifHistory,
+        notifHistory: S.notifHistory, feat: S.feat,
       });
     }, 150);
   }
@@ -148,7 +149,12 @@
     { id: 'mono', label: 'Bianco e nero' },
   ];
 
-  const brandFor = (svc) => (window.BRAND_ICONS || {})[svc.recipe || svc.id] || null;
+  // icone dei servizi nativi (Material Icons, Apache 2.0)
+  const NATIVE_ICONS = {
+    mail: { hex: '6D5DFC', path: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z' },
+    browser: { hex: '0EA5E9', path: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z' },
+  };
+  const brandFor = (svc) => (window.BRAND_ICONS || {})[svc.recipe || svc.id] || NATIVE_ICONS[svc.kind || svc.recipe || svc.id] || null;
   const brandColor = (svc) => {
     const b = brandFor(svc);
     return b ? `#${b.hex}` : (recipeOf(svc)?.color || svc.color || '#64748B');
@@ -322,7 +328,9 @@
       }, serviceIcon(svc), h('span', { class: 'svc-label' }, svc.name));
       item.classList.toggle('active', svc.id === S.activeService);
       item.classList.toggle('disabled', !svc.enabled);
-      item.classList.toggle('hibernated', svc.enabled && !r.wv);
+      item.classList.toggle('hibernated', svc.enabled && !r.wv && !detachedSet.has(svc.id));
+      item.classList.toggle('detached', detachedSet.has(svc.id));
+      item.classList.toggle('split-peer', !!split && (svc.id === split.a || svc.id === split.b) && svc.id !== S.activeService);
       const badge = badgeEl(svc, r.unread);
       if (badge) item.append(badge);
       if (!svc.notifications || svc.muteAudio) item.append(h('span', { class: 'mute-flag', title: !svc.notifications ? 'Notifiche disattivate' : 'Audio disattivato', html: !svc.notifications ? ICON.bellOff : ICON.volumeX }));
@@ -372,6 +380,9 @@
   async function createWebview(svc) {
     const r = rt(svc.id);
     if (r.wv || !svc.enabled) return r.wv;
+    if (detachedSet.has(svc.id)) return null; // aperto in una finestra separata
+    const kind = serviceKind(svc);
+    if (kind) return createNativeView(svc, kind);
     try {
       await api.prepareService(svc.id, { proxy: svc.proxy });
     } catch (err) {
@@ -390,6 +401,7 @@
     r.ready = false;
     $(`.service-item[data-id="${CSS.escape(svc.id)}"]`)?.classList.remove('hibernated');
 
+    wv.addEventListener('focus', () => onViewFocus(svc.id));
     wv.addEventListener('dom-ready', () => {
       const s = svcById(svc.id);
       if (!s) return;
@@ -450,6 +462,7 @@
 
   function destroyWebview(id) {
     const r = rt(id);
+    if (r.native) { try { r.native.destroy?.(); } catch (err) { console.warn(err); } r.native = null; }
     if (r.wv) { r.wv.remove(); r.wv = null; }
     $(`.service-item[data-id="${CSS.escape(id)}"]`)?.classList.add('hibernated');
     r.ready = false;
@@ -490,12 +503,15 @@
     const svc = svcById(id);
     if (!svc) return;
     S.activeService = id;
+    hideView();
+    if (split && id !== split.a && id !== split.b) clearSplit(true);
     const r = rt(id);
     r.lastActive = Date.now();
     markInboxRead((n) => n.serviceId === id);
     if (svc.enabled && !r.wv) await createWebview(svc);
-    for (const [sid, other] of RT) if (other.wv) other.wv.classList.toggle('active', sid === id);
+    for (const [sid, other] of RT) if (other.wv) other.wv.classList.toggle('active', sid === id || (!!split && (sid === split.a || sid === split.b)));
     document.querySelectorAll('.service-item').forEach((el) => el.classList.toggle('active', el.dataset.id === id));
+    layoutSplit();
     renderSidebar();
     closeFind();
     updateStatus();
@@ -503,6 +519,119 @@
     updateWelcome();
     if (r.wv && !locked) setTimeout(() => { try { r.wv.focus(); } catch { /* ignore */ } }, 30);
     save();
+    emit('service', id);
+  }
+
+  // ================================================================ vista affiancata e finestre separate
+  let split = null; // { a, b }: due servizi visibili insieme
+  const detachedSet = new Set(); // servizi aperti in una finestra separata
+
+  function setSplit(a, b) {
+    const sa = svcById(a);
+    const sb = svcById(b);
+    if (!sa || !sb || a === b) return;
+    split = { a, b };
+    Promise.all([createWebview(sa), createWebview(sb)]).then(() => activate(S.activeService === b ? b : a));
+  }
+
+  function clearSplit(skipActivate) {
+    if (!split) return;
+    split = null;
+    layoutSplit();
+    if (skipActivate !== true && S.activeService) activate(S.activeService);
+  }
+
+  function layoutSplit() {
+    const box = $('#webviews');
+    const on = !!split && !currentView;
+    box.classList.toggle('split', on);
+    box.style.setProperty('--split', `${(Number(S.settings.splitRatio) || 0.5) * 100}%`);
+    for (const [sid, r] of RT) {
+      if (!r.wv) continue;
+      r.wv.classList.toggle('split-a', on && sid === split.a);
+      r.wv.classList.toggle('split-b', on && sid === split.b);
+      r.wv.classList.toggle('split-focus', on && sid === S.activeService);
+    }
+    let div = $('#split-divider');
+    if (on && !div) { div = createSplitDivider(); box.append(div); }
+    if (div) div.hidden = !on;
+    document.querySelectorAll('.service-item').forEach((el) => el.classList.toggle('split-peer',
+      on && (el.dataset.id === split.a || el.dataset.id === split.b) && el.dataset.id !== S.activeService));
+  }
+
+  function createSplitDivider() {
+    const div = h('div', { id: 'split-divider', class: 'split-divider', title: 'Trascina per ridimensionare · doppio clic per centrare' },
+      h('button', { class: 'split-close', title: 'Chiudi vista affiancata', html: ICON.x, onclick: (e) => { e.stopPropagation(); clearSplit(); } }));
+    div.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.split-close')) return;
+      e.preventDefault();
+      const box = $('#webviews');
+      const rect = box.getBoundingClientRect();
+      box.classList.add('resizing');
+      div.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const ratio = clamp((ev.clientX - rect.left) / rect.width, 0.2, 0.8);
+        S.settings.splitRatio = Math.round(ratio * 1000) / 1000;
+        box.style.setProperty('--split', `${ratio * 100}%`);
+      };
+      const up = () => { box.classList.remove('resizing'); div.removeEventListener('pointermove', move); save(); };
+      div.addEventListener('pointermove', move);
+      div.addEventListener('pointerup', up, { once: true });
+      div.addEventListener('pointercancel', up, { once: true });
+    });
+    div.addEventListener('dblclick', () => { S.settings.splitRatio = 0.5; save(); layoutSplit(); });
+    return div;
+  }
+
+  /** in vista affiancata, il servizio su cui fai clic diventa quello "attivo" (Ctrl+F, Ctrl+R, zoom…) */
+  function onViewFocus(id) {
+    if (!split || (id !== split.a && id !== split.b) || S.activeService === id) return;
+    S.activeService = id;
+    document.querySelectorAll('.service-item').forEach((el) => el.classList.toggle('active', el.dataset.id === id));
+    markInboxRead((n) => n.serviceId === id);
+    layoutSplit();
+    save();
+  }
+
+  async function detachService(svc) {
+    if (split && (split.a === svc.id || split.b === svc.id)) clearSplit(true);
+    const r = rt(svc.id);
+    let url = svc.url;
+    try { if (r.wv && r.ready) url = r.wv.getURL() || svc.url; } catch { /* ignore */ }
+    const ok = await api.detachService(svc.id, {
+      url, name: svc.name, zoom: svc.zoom, muteAudio: svc.muteAudio, darkMode: svc.darkMode, customCss: svc.customCss,
+    });
+    if (!ok) { toast('Impossibile aprire la finestra', { error: true }); return; }
+    destroyWebview(svc.id);
+    detachedSet.add(svc.id);
+    renderSidebar();
+    updateStatus();
+  }
+
+  function onDetachedClosed(id) {
+    if (!detachedSet.delete(id)) return;
+    const svc = svcById(id);
+    rt(id).unread = { direct: 0, indirect: 0 };
+    updateServiceBadge(id);
+    updateTotals();
+    if (svc && svc.enabled) {
+      createWebview(svc).then(() => { if (S.activeService === id && !currentView) activate(id); else renderSidebar(); });
+    } else renderSidebar();
+    updateStatus();
+  }
+
+  function onDetachedMsg(id, channel, payload) {
+    const svc = svcById(id);
+    if (!svc || !detachedSet.has(id)) return;
+    const r = rt(id);
+    if (channel === 'unread') {
+      const u = payload || {};
+      r.unread = { direct: clamp(Number(u.direct) || 0, 0, 99999), indirect: clamp(Number(u.indirect) || 0, 0, 99999) };
+      updateServiceBadge(id);
+      updateTotals();
+    } else if (channel === 'notification') {
+      onServiceNotification(svc, payload || {});
+    }
   }
 
   function activeWebview() {
@@ -533,7 +662,13 @@
     if (!svc) { box.hidden = true; return; }
     const r = rt(svc.id);
     let card = null;
-    if (!svc.enabled) {
+    if (detachedSet.has(svc.id)) {
+      card = h('div', { class: 'status-card' }, serviceIcon(svc), h('h2', {}, `${svc.name} è in una finestra separata`),
+        h('p', {}, 'Le notifiche e i messaggi non letti continuano ad arrivare qui.'),
+        h('div', { class: 'row', style: { justifyContent: 'center' } },
+          h('button', { class: 'btn primary', onclick: () => api.focusDetached(svc.id) }, h('span', { html: ICON.external }), 'Mostra finestra'),
+          h('button', { class: 'btn', onclick: () => api.attachService(svc.id) }, 'Riporta qui')));
+    } else if (!svc.enabled) {
       card = h('div', { class: 'status-card' }, serviceIcon(svc), h('h2', {}, `${svc.name} è disattivato`),
         h('p', {}, 'Il servizio non viene caricato e non riceve notifiche.'),
         h('button', { class: 'btn primary', onclick: () => toggleEnabled(svc) }, 'Attiva servizio'));
@@ -611,6 +746,7 @@
     if (!svc.enabled) return;
     const suppressed = !!(s.dnd || !s.notifications || !svc.notifications);
     recordNotification(svc, n, suppressed);
+    emit('notification', { service: svc, notification: n, suppressed });
     if (suppressed) return;
     const hide = locked || !s.notificationPreview;
     iconPng(svc).catch(() => null).then((png) => api.notify({
@@ -625,16 +761,17 @@
   }
 
   // ================================================================ actions
-  function toggleDnd() {
+  function toggleDnd(quiet) {
     S.settings.dnd = !S.settings.dnd;
     save();
     renderTools();
-    toast(S.settings.dnd ? 'Non disturbare attivato: notifiche silenziate' : 'Non disturbare disattivato');
+    if (quiet !== true) toast(S.settings.dnd ? 'Non disturbare attivato: notifiche silenziate' : 'Non disturbare disattivato');
+    emit('dnd', !!S.settings.dnd);
   }
 
   function toggleTodos() {
     S.settings.todosOpen = !S.settings.todosOpen;
-    if (S.settings.todosOpen) S.settings.inboxOpen = false;
+    if (S.settings.todosOpen) { S.settings.inboxOpen = false; closePanel(); }
     save();
     applyAppearance();
     if (S.settings.todosOpen) setTimeout(() => $('#todo-input')?.focus(), 30);
@@ -740,6 +877,14 @@
         ? { label: 'Iberna (libera memoria)', icon: ICON.zzz, fn: () => hibernate(svc) }
         : { label: 'Risveglia', icon: ICON.bolt, fn: () => activate(svc.id) },
       { label: svc.enabled ? 'Disattiva servizio' : 'Attiva servizio', icon: ICON.power, fn: () => toggleEnabled(svc) },
+      ...(split && (split.a === svc.id || split.b === svc.id)
+        ? [{ label: 'Chiudi vista affiancata', icon: ICON.x, fn: () => clearSplit() }]
+        : (svc.id !== S.activeService && svc.enabled && S.activeService && !detachedSet.has(svc.id) && !detachedSet.has(S.activeService)
+          ? [{ label: 'Affianca al servizio aperto', icon: ICON.columns, fn: () => setSplit(S.activeService, svc.id) }] : [])),
+      ...(!serviceKind(svc) && svc.enabled
+        ? [detachedSet.has(svc.id)
+          ? { label: 'Riporta nella finestra principale', icon: ICON.home, fn: () => api.attachService(svc.id) }
+          : { label: 'Apri in finestra separata', icon: ICON.external, fn: () => detachService(svc) }] : []),
       { label: 'Apri nel browser', icon: ICON.external, fn: () => api.openExternal(r.wv && r.ready ? r.wv.getURL() : svc.url) },
       { label: 'Strumenti sviluppatore', icon: ICON.code, fn: () => r.wv?.openDevTools() },
       '-',
@@ -905,7 +1050,7 @@
       h('div', { class: 'icon-picker' }, preview,
         h('div', { class: 'grow', style: { flex: 1 } },
           h('div', { class: 'field' }, h('label', {}, 'Nome'), name))),
-      h('div', { class: 'field' }, h('label', {}, 'Indirizzo (URL)'), url,
+      h('div', { class: 'field', hidden: !!rec?.kind }, h('label', {}, 'Indirizzo (URL)'), url,
         h('div', { class: 'hint' }, rec?.needsUrl ? 'Inserisci l\'indirizzo del tuo team o server.' : 'Puoi cambiarlo per usare un indirizzo diverso (es. workspace specifico).')),
       h('div', { class: 'field' },
         h('span', { class: 'label' }, 'Icona'),
@@ -940,6 +1085,7 @@
 
     const doSave = (close) => {
       draft.name = draft.name.trim() || rec?.name || 'Servizio';
+      if (rec?.kind) draft.url = rec.url; // servizi nativi: nessun indirizzo da inserire
       let u = draft.url.trim();
       if (u && !/^https?:\/\//i.test(u)) u = `https://${u}`;
       try { const parsed = new URL(u); if (!/^https?:$/.test(parsed.protocol)) throw new Error(); } catch { toast('Inserisci un indirizzo valido (https://…)', { error: true }); url.focus(); return; }
@@ -1176,7 +1322,9 @@
           ['Ctrl+1 … 9', 'Apri il servizio n.'], ['Ctrl+Tab / Ctrl+Shift+Tab', 'Servizio successivo / precedente'],
           ['Ctrl+K', 'Ricerca rapida (servizi e comandi)'], ['Ctrl+N', 'Aggiungi servizio'], ['Ctrl+R', 'Ricarica servizio'],
           ['Ctrl+F', 'Trova nella pagina'], ['Ctrl+Shift+H', 'Home del servizio'], ['Alt+← / Alt+→', 'Indietro / Avanti'],
-          ['Ctrl++ / Ctrl+- / Ctrl+0', 'Zoom'], ['Ctrl+Shift+N', 'Centro notifiche'], ['Ctrl+T', 'Mostra/nascondi attività'], ['Ctrl+Alt+0 … 9', 'Cambia area di lavoro'],
+          ['Ctrl++ / Ctrl+- / Ctrl+0', 'Zoom'], ['Ctrl+Shift+N', 'Centro notifiche'], ['Ctrl+T', 'Mostra/nascondi attività'],
+          ['Ctrl+Shift+O', 'Oggi'], ['Ctrl+Shift+E', 'Note'], ['Ctrl+Shift+A', 'Assistente AI'], ['Ctrl+Shift+V', 'Cronologia appunti'], ['Ctrl+Shift+F', 'Focus'],
+          ['Ctrl+Alt+Space', 'Appunto rapido (da qualsiasi programma)'], ['Ctrl+Alt+0 … 9', 'Cambia area di lavoro'],
           ['Ctrl+Shift+M', 'Non disturbare'], ['Ctrl+Shift+L', 'Blocca'], ['Ctrl+,', 'Impostazioni'], ['Ctrl+Shift+I', 'DevTools del servizio'],
           ['Clic centrale su icona', 'Ricarica servizio'], ['F11', 'Schermo intero'],
         ];
@@ -1207,8 +1355,11 @@
             h('button', { class: 'btn', onclick: () => api.openDevTools() }, h('span', { html: ICON.code }), 'Strumenti sviluppatore'),
             h('button', { class: 'btn', onclick: () => api.relaunch() }, h('span', { html: ICON.refresh }), 'Riavvia')))];
       }
-      default:
-        return [];
+      default: {
+        const tab = FX.settingsTabs.find((t) => t.id === id);
+        if (!tab) return [];
+        try { return tab.render(rerender) || []; } catch (err) { console.error(err); return [h('div', { class: 'empty-hint' }, String(err.message || err))]; }
+      }
     }
   }
 
@@ -1267,29 +1418,71 @@
       { label: 'Ricarica servizio attivo', icon: ICON.refresh, fn: () => S.activeService && reloadService(S.activeService), meta: 'Ctrl+R' },
       { label: 'Tutti i servizi', icon: ICON.layers, fn: () => setWorkspace(null), meta: 'Area' },
       ...S.workspaces.map((w) => ({ label: `Area: ${w.name}`, icon: ICON.archive, fn: () => setWorkspace(w.id), meta: 'Area' })),
+      ...FX.views.filter((v) => v.title).map((v) => ({ label: v.title, icon: v.icon || ICON.home, fn: () => showView(v.id), meta: v.shortcut || '' })),
+      ...FX.panels.map((p) => ({ label: p.title, icon: p.icon || ICON.layers, fn: () => togglePanel(p.id), meta: p.shortcut || '' })),
+      ...FX.commands.map((c) => ({ label: c.label, icon: c.icon || ICON.bolt, fn: c.run, meta: c.shortcut || '', keywords: c.keywords || '' })),
     ];
-    const input = h('input', { type: 'text', placeholder: 'Vai a un servizio o esegui un comando…', autofocus: true });
+    const input = h('input', { type: 'text', placeholder: 'Cerca servizi, notifiche, note, comandi…', autofocus: true, spellcheck: 'false' });
     const list = h('ul');
     let items = [];
+    let found = []; // risultati delle ricerche (notifiche, attività, funzioni aggiuntive)
     let sel = 0;
     let close;
+    let seq = 0;
     const run = (it) => { close(); setTimeout(it.fn, 10); };
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const render = () => {
-      const q = input.value.trim().toLowerCase();
-      const svcs = S.services.filter((s) => !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q))
+      const q = norm(input.value.trim());
+      const svcs = S.services.filter((s) => !q || norm(s.name).includes(q) || norm(s.url).includes(q))
         .map((s) => ({ svc: s, label: s.name, fn: () => { if (!visibleServices().includes(s)) S.activeWorkspace = null; activate(s.id); }, meta: rt(s.id).unread.direct ? `${rt(s.id).unread.direct} non letti` : 'Servizio' }));
-      const cmds = commands.filter((c) => !q || c.label.toLowerCase().includes(q));
-      items = [...svcs, ...cmds];
+      const cmds = commands.filter((c) => !q || norm(I18N.tr(c.label)).includes(q) || norm(c.label).includes(q) || norm(c.keywords).includes(q));
+      items = [...svcs.slice(0, q ? 8 : 50), ...cmds.slice(0, q ? 8 : 50), ...(q ? found : [])];
       sel = clamp(sel, 0, Math.max(0, items.length - 1));
-      list.replaceChildren(...items.map((it, i) => h('li', { class: i === sel ? 'sel' : '', onclick: () => run(it), onmousemove: () => { if (sel !== i) { sel = i; render(); } } },
-        it.svc ? serviceIcon(it.svc) : h('span', { class: 'pi', html: it.icon }), it.label, h('span', { class: 'meta' }, it.meta || ''))));
+      let lastGroup = null;
+      const rows = [];
+      items.forEach((it, i) => {
+        if (it.group && it.group !== lastGroup) { rows.push(h('li', { class: 'pal-group' }, it.group)); }
+        lastGroup = it.group || null;
+        const icon = it.svc ? serviceIcon(it.svc) : (it.iconEl || h('span', { class: 'pi', html: it.icon || ICON.search }));
+        rows.push(h('li', { class: i === sel ? 'sel' : '', 'data-i': i, onclick: () => run(it), onmousemove: () => { if (sel !== i) { sel = i; highlightSel(); } } },
+          icon, h('span', { class: 'pal-text' }, h('span', { class: 'pal-label' }, it.label), it.sub ? h('span', { class: 'pal-sub', 'data-no-i18n': '' }, it.sub) : null),
+          h('span', { class: 'meta' }, it.meta || '')));
+      });
+      list.replaceChildren(...rows);
       if (!items.length) list.append(h('li', { style: { color: 'var(--muted)' } }, 'Nessun risultato'));
-      list.children[sel]?.scrollIntoView({ block: 'nearest' });
+      highlightSel();
     };
-    input.addEventListener('input', () => { sel = 0; render(); });
+    const highlightSel = () => {
+      list.querySelectorAll('li[data-i]').forEach((li) => li.classList.toggle('sel', Number(li.dataset.i) === sel));
+      list.querySelector('li.sel')?.scrollIntoView({ block: 'nearest' });
+    };
+    let searchTimer = null;
+    const search = () => {
+      clearTimeout(searchTimer);
+      const raw = input.value.trim();
+      const q = norm(raw);
+      const my = ++seq;
+      if (q.length < 2) { found = []; return; }
+      searchTimer = setTimeout(async () => {
+        const providers = [...BUILTIN_SEARCH, ...FX.searchProviders];
+        const results = await Promise.all(providers.map(async (p) => {
+          try {
+            const res = (await p.search(raw, q)) || [];
+            return res.slice(0, p.limit || 6).map((r) => ({
+              group: p.label, label: r.title, sub: r.subtitle, meta: r.meta || '', icon: r.icon, iconEl: r.iconEl,
+              svc: r.service, fn: r.run || (() => {}),
+            }));
+          } catch (err) { console.warn('[search]', p.id, err); return []; }
+        }));
+        if (my !== seq) return;
+        found = results.flat();
+        render();
+      }, 120);
+    };
+    input.addEventListener('input', () => { sel = 0; search(); render(); });
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); render(); e.preventDefault(); }
-      else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); }
+      if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); highlightSel(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); highlightSel(); e.preventDefault(); }
       else if (e.key === 'Enter' && items[sel]) run(items[sel]);
     });
     render();
@@ -1400,7 +1593,7 @@
 
   function toggleInbox() {
     S.settings.inboxOpen = !S.settings.inboxOpen;
-    if (S.settings.inboxOpen) S.settings.todosOpen = false;
+    if (S.settings.inboxOpen) { S.settings.todosOpen = false; closePanel(); }
     save();
     applyAppearance();
     if (S.settings.inboxOpen) { renderInbox(); setTimeout(() => $('#inbox-search')?.focus(), 30); }
@@ -1410,6 +1603,7 @@
     n.read = true;
     save();
     if (!svcById(n.serviceId)) return;
+    if (detachedSet.has(n.serviceId)) { api.focusDetached(n.serviceId, n.notifId); renderInbox(); return; }
     if (!visibleServices().some((s) => s.id === n.serviceId)) S.activeWorkspace = null;
     activate(n.serviceId).then(() => {
       const r = rt(n.serviceId);
@@ -1698,6 +1892,8 @@
     $('#app').classList.add('is-locked');
     $('#app').inert = true;
     for (const r of RT.values()) if (r.wv) r.wv.style.visibility = 'hidden';
+    api.setLocked(true);
+    emit('lock', true);
     const err = h('div', { class: 'err' });
     const input = h('input', { type: 'password', placeholder: 'Password', autofocus: true });
     const card = h('div', { class: 'lock-card' }, h('div', { html: LOGO_SVG }), h('h2', {}, 'CONTROLLO. è bloccato'),
@@ -1729,7 +1925,10 @@
     $('#app').classList.remove('is-locked');
     $('#app').inert = false;
     for (const r of RT.values()) if (r.wv) r.wv.style.visibility = '';
-    if (S.activeService) activate(S.activeService);
+    api.setLocked(false);
+    emit('lock', false);
+    if (currentView) showView(currentView);
+    else if (S.activeService) activate(S.activeService);
   }
 
   // ================================================================ events
@@ -1749,8 +1948,12 @@
       case 'workspace-index': setWorkspace(Number(arg) === 0 ? null : S.workspaces[Number(arg) - 1]?.id); break;
       case 'reload': if (svc) reloadService(svc.id); break;
       case 'home': if (wv && svc) wv.loadURL(svc.url); break;
-      case 'back': if (wv?.canGoBack()) wv.goBack(); break;
-      case 'forward': if (wv?.canGoForward()) wv.goForward(); break;
+      case 'back':
+      case 'forward':
+        if (!wv) break;
+        if (wv.tagName === 'WEBVIEW') { try { api.navService(wv.getWebContentsId(), action); } catch { /* ignore */ } }
+        else if (action === 'back') wv.goBack(); else wv.goForward(); // servizi nativi
+        break;
       case 'zoom-in': setZoom(0.1); break;
       case 'zoom-out': setZoom(-0.1); break;
       case 'zoom-reset': setZoom(0); break;
@@ -1758,6 +1961,7 @@
       case 'todos': toggleTodos(); break;
       case 'inbox': toggleInbox(); break;
       case 'service-devtools': wv?.openDevTools(); break;
+      case 'command': runCommand(arg); break;
       default: break;
     }
   }
@@ -1793,8 +1997,11 @@
 
     api.on('menu', handleMenu);
     api.on('lock', () => { if (S.hasLock) lockNow(); });
+    api.on('detached-msg', onDetachedMsg);
+    api.on('detached-closed', onDetachedClosed);
     api.on('activate-service', (id, notifId) => {
       if (locked || !svcById(id)) return;
+      if (detachedSet.has(id)) { api.focusDetached(id, notifId); return; }
       if (!visibleServices().some((s) => s.id === id)) S.activeWorkspace = null;
       activate(id).then(() => { const r = rt(id); if (notifId && r.wv && r.ready) r.wv.send('notification-click', notifId); });
     });
@@ -1818,6 +2025,290 @@
     }, 60 * 1000);
   }
 
+  // ================================================================ funzioni aggiuntive (host)
+  // Ogni funzione vive in src/renderer/features/<nome>.js (+ .css facoltativo) e usa window.CTRL.
+  const FX = {
+    features: [], views: [], panels: [], commands: [], searchProviders: [], settingsTabs: [],
+    widgets: [], serviceTypes: new Map(), listeners: {},
+  };
+  let currentView = null;
+  let openPanelId = null;
+
+  function emit(evt, payload) {
+    for (const cb of FX.listeners[evt] || []) { try { cb(payload); } catch (err) { console.error(`[evento ${evt}]`, err); } }
+  }
+
+  function serviceKind(svc) {
+    const kind = svc.kind || recipeOf(svc)?.kind;
+    return kind && FX.serviceTypes.has(kind) ? kind : null;
+  }
+
+  // ---- servizi nativi (non pagine web): stessa interfaccia minima di una webview
+  function createNativeView(svc, kind) {
+    const r = rt(svc.id);
+    const el = document.createElement('div');
+    el.className = 'service-view native-view';
+    el.dataset.id = svc.id;
+    el.tabIndex = -1;
+    el.addEventListener('focusin', () => onViewFocus(svc.id));
+    let inst = {};
+    Object.assign(el, {
+      reload: () => inst.reload?.(),
+      loadURL: () => inst.home?.(),
+      getURL: () => inst.getURL?.() || svc.url,
+      setZoomFactor: (z) => { el.style.zoom = String(z || 1); },
+      setAudioMuted: (m) => inst.setMuted?.(m),
+      send: () => {},
+      openDevTools: () => inst.openDevTools?.() ?? api.openDevTools(),
+      findInPage: (t, o) => inst.find?.(t, o),
+      stopFindInPage: () => inst.stopFind?.(),
+      canGoBack: () => !!inst.canGoBack?.(),
+      goBack: () => inst.goBack?.(),
+      canGoForward: () => !!inst.canGoForward?.(),
+      goForward: () => inst.goForward?.(),
+    });
+    r.wv = el;
+    r.ready = true;
+    r.status = 'ready';
+    $(`.service-item[data-id="${CSS.escape(svc.id)}"]`)?.classList.remove('hibernated');
+    $('#webviews').append(el);
+    const ctx = {
+      service: () => svcById(svc.id),
+      isActive: () => S.activeService === svc.id && !currentView,
+      activate: () => activate(svc.id),
+      setUnread: (direct = 0, indirect = 0) => {
+        r.unread = { direct: clamp(Number(direct) || 0, 0, 99999), indirect: clamp(Number(indirect) || 0, 0, 99999) };
+        updateServiceBadge(svc.id);
+        updateTotals();
+      },
+      notify: (n) => { const s = svcById(svc.id); if (s) onServiceNotification(s, { id: 0, ...n }); },
+      setError: (msg) => { r.status = msg ? 'error' : 'ready'; r.error = msg || null; if (S.activeService === svc.id) updateStatus(); },
+      saveService: (patch) => { const s = svcById(svc.id); if (s) { Object.assign(s, patch); save(); } },
+    };
+    try {
+      inst = FX.serviceTypes.get(kind).create(el, ctx) || {};
+    } catch (err) {
+      console.error(err);
+      ctx.setError(String(err.message || err));
+    }
+    r.native = inst;
+    return el;
+  }
+
+  // ---- viste a tutto schermo (es. "Oggi")
+  function showView(id) {
+    const v = FX.views.find((x) => x.id === id);
+    if (!v || locked) return;
+    if (currentView && currentView !== id) hideView(true);
+    currentView = id;
+    if (!v.container) {
+      v.container = h('section', { class: 'feat-view', id: `view-${id}` });
+      $('#content').append(v.container);
+      try { v.render(v.container); } catch (err) { console.error(err); }
+    }
+    v.container.hidden = false;
+    for (const other of RT.values()) other.wv?.classList.remove('active');
+    document.querySelectorAll('.service-item').forEach((el) => el.classList.remove('active'));
+    $('#service-status').hidden = true;
+    $('#welcome').hidden = true;
+    closeFind();
+    layoutSplit();
+    renderFeatureButtons();
+    try { v.onShow?.(v.container); } catch (err) { console.error(err); }
+    emit('view', id);
+  }
+
+  function hideView(switching) {
+    if (!currentView) return;
+    const v = FX.views.find((x) => x.id === currentView);
+    currentView = null;
+    if (v?.container) v.container.hidden = true;
+    try { v?.onHide?.(); } catch (err) { console.error(err); }
+    if (switching !== true) renderFeatureButtons();
+  }
+
+  // ---- pannelli laterali (come Attività e Centro notifiche)
+  function togglePanel(id) {
+    if (openPanelId === id) { closePanel(); return; }
+    const p = FX.panels.find((x) => x.id === id);
+    if (!p) return;
+    closePanel();
+    if (S.settings.todosOpen || S.settings.inboxOpen) { S.settings.todosOpen = false; S.settings.inboxOpen = false; save(); applyAppearance(); }
+    if (!p.container) {
+      p.container = h('aside', { class: `todos feat-panel ${p.className || ''}`, id: `panel-${id}` });
+      $('#app').insertBefore(p.container, $('#inbox'));
+      try { p.render(p.container); } catch (err) { console.error(err); }
+    }
+    p.container.hidden = false;
+    openPanelId = id;
+    renderFeatureButtons();
+    try { p.onShow?.(p.container); } catch (err) { console.error(err); }
+  }
+
+  function closePanel() {
+    if (!openPanelId) return;
+    const p = FX.panels.find((x) => x.id === openPanelId);
+    openPanelId = null;
+    if (p?.container) p.container.hidden = true;
+    try { p?.onHide?.(); } catch (err) { console.error(err); }
+    renderFeatureButtons();
+  }
+
+  function renderFeatureButtons() {
+    const top = $('#side-top');
+    if (top) {
+      top.replaceChildren(...FX.views.filter((v) => v.sidebar).sort((x, y) => (x.order ?? 50) - (y.order ?? 50)).map((v) => {
+        const b = h('button', { class: `side-btn view-btn${currentView === v.id ? ' active' : ''}`, title: I18N.tr(v.title) + (v.shortcut ? ` (${v.shortcut})` : ''), html: v.icon || ICON.home, onclick: () => (currentView === v.id && S.activeService ? activate(S.activeService) : showView(v.id)) });
+        const n = v.badge?.();
+        if (n) b.append(h('span', { class: 'side-count' }, n > 99 ? '99+' : n));
+        return b;
+      }));
+    }
+    const tools = $('#side-tools');
+    if (tools) {
+      tools.querySelectorAll('.feat-tool').forEach((b) => b.remove());
+      const anchor = $('#inbox-btn');
+      for (const p of FX.panels) {
+        const b = h('button', { class: `side-btn feat-tool${openPanelId === p.id ? ' accent' : ''}`, title: I18N.tr(p.title) + (p.shortcut ? ` (${p.shortcut})` : ''), html: p.icon || ICON.layers, onclick: () => togglePanel(p.id) });
+        const n = p.badge?.();
+        if (n) b.append(h('span', { class: 'side-count' }, n > 99 ? '99+' : n));
+        tools.insertBefore(b, anchor);
+      }
+    }
+  }
+
+  function runCommand(id) {
+    const c = FX.commands.find((x) => x.id === id);
+    if (c && !locked) { try { c.run(); } catch (err) { console.error(err); } }
+  }
+
+  function addTodo(text, extra = {}) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    const todo = { id: uid(), text: t, done: false, created: Date.now(), ...extra };
+    S.todos.unshift(todo);
+    save();
+    renderTodos();
+    return todo;
+  }
+
+  // ---- ricerca universale: fonti predefinite
+  const BUILTIN_SEARCH = [
+    {
+      id: 'notifications', label: 'Notifiche', limit: 5,
+      search: (_raw, q) => S.notifHistory.filter((n) => `${n.title}\n${n.body}`.toLowerCase().includes(q)).map((n) => {
+        const svc = svcById(n.serviceId);
+        return { title: n.title, subtitle: n.body, service: svc, meta: new Date(n.ts).toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short' }), run: () => openFromInbox(n) };
+      }),
+    },
+    {
+      id: 'todos', label: 'Attività', limit: 5,
+      search: (_raw, q) => S.todos.filter((t) => t.text.toLowerCase().includes(q)).map((t) => ({
+        title: t.text, icon: ICON.todo, meta: t.done ? '✓' : '', run: () => { if (!S.settings.todosOpen) toggleTodos(); },
+      })),
+    },
+  ];
+
+  // ---- caricamento dei file delle funzioni
+  async function loadFeatures() {
+    let list = { scripts: [], styles: [] };
+    try { list = await api.features(); } catch (err) { console.warn('[features]', err); }
+    for (const href of list.styles) document.head.append(h('link', { rel: 'stylesheet', href }));
+    for (const src of list.scripts) {
+      await new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => { console.error(`[feature] impossibile caricare ${src}`); resolve(); };
+        document.body.append(s);
+      });
+    }
+    renderFeatureButtons();
+  }
+
+  const reg = (list) => (def) => {
+    if (!def || !def.id) throw new Error('id mancante');
+    const i = list.findIndex((x) => x.id === def.id);
+    if (i >= 0) list.splice(i, 1, def); else list.push(def);
+    return def;
+  };
+
+  /** API pubblica per le funzioni aggiuntive */
+  window.CTRL = Object.freeze({
+    version: 1,
+    // registrazione
+    registerFeature: reg(FX.features),
+    registerView: (def) => { reg(FX.views)(def); renderFeatureButtons(); return def; },
+    registerPanel: (def) => { reg(FX.panels)(def); renderFeatureButtons(); return def; },
+    registerCommand: reg(FX.commands),
+    registerSearchProvider: reg(FX.searchProviders),
+    registerSettingsTab: (def) => {
+      reg(FX.settingsTabs)(def);
+      const at = SETTINGS_TABS.findIndex((t) => t.id === 'backup');
+      if (!SETTINGS_TABS.some((t) => t.id === def.id)) SETTINGS_TABS.splice(at < 0 ? SETTINGS_TABS.length : at, 0, { id: def.id, label: def.label, icon: def.icon || ICON.sliders });
+      return def;
+    },
+    registerWidget: reg(FX.widgets),
+    registerServiceType: (def) => { if (def?.type) FX.serviceTypes.set(def.type, def); return def; },
+    widgets: () => FX.widgets.slice(),
+    // eventi: notification, service, view, dnd, lock, ready, todos
+    on: (evt, cb) => { (FX.listeners[evt] ||= []).push(cb); return () => { FX.listeners[evt] = FX.listeners[evt].filter((x) => x !== cb); }; },
+    emit: (evt, payload) => emit(`custom:${evt}`, payload),
+    // dati persistenti della funzione (sincronizzati tra PC solo se elencati in sync.js)
+    store: {
+      get: (name, fallback) => (S.feat[name] === undefined ? fallback : S.feat[name]),
+      set: (name, value) => { S.feat[name] = value; save(); },
+      update: (name, fn, fallback) => { S.feat[name] = fn(S.feat[name] === undefined ? fallback : S.feat[name]); save(); return S.feat[name]; },
+    },
+    // processo principale (solo canali "feat:<nome>:…")
+    invoke: (channel, ...args) => api.invoke(channel, ...args),
+    send: (channel, ...args) => api.send(channel, ...args),
+    onMain: (channel, cb) => api.onMain(channel, cb),
+    // stato dell'app
+    app: {
+      settings: () => S.settings,
+      services: () => S.services.slice(),
+      service: (id) => svcById(id),
+      unread: (id) => ({ ...rt(id).unread }),
+      activeService: () => S.activeService,
+      activate: (id) => activate(id),
+      notifications: () => S.notifHistory.slice(),
+      openNotification: (n) => openFromInbox(n),
+      todos: () => S.todos.slice(),
+      addTodo: (text, extra) => { const t = addTodo(text, extra); emit('todos'); return t; },
+      updateTodos: (fn) => { S.todos = fn(S.todos.slice()) || S.todos; save(); renderTodos(); emit('todos'); },
+      isLocked: () => locked,
+      isDnd: () => !!S.settings.dnd,
+      setDnd: (v, quiet = true) => { if (!!S.settings.dnd !== !!v) toggleDnd(quiet); },
+      showView, hideView, currentView: () => currentView,
+      togglePanel, closePanel, openPanel: (id) => { if (openPanelId !== id) togglePanel(id); },
+      openSettings: (tab) => openSettings(tab),
+      openPalette: () => openPalette(),
+      openFind: () => openFind(),
+      addService: (recipeId) => { const rec = RECIPES.find((r) => r.id === recipeId); if (rec) openServiceEditor(null, rec); else openAddService(); },
+      refreshChrome: () => renderFeatureButtons(),
+      info: () => ({ ...(S.info || {}) }),
+      openExternal: (url) => api.openExternal(url),
+    },
+    // interfaccia
+    ui: {
+      h, ICON, toast, openModal, confirmDialog, promptDialog, serviceIcon, svgUrl,
+      section: (title) => h('div', { class: 'section-title' }, title),
+      toggleRow: (label, desc, value, onChange) => h('label', { class: 'toggle-row' },
+        h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, label), desc ? h('div', { class: 'tr-desc' }, desc) : null),
+        h('span', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!value, onchange: (e) => onChange(e.target.checked) }), h('span'))),
+      selectRow: (label, desc, value, options, onChange) => h('div', { class: 'toggle-row' },
+        h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, label), desc ? h('div', { class: 'tr-desc' }, desc) : null),
+        h('select', { onchange: (e) => onChange(e.target.value) }, options.map(([v, l]) => h('option', { value: String(v), selected: String(value) === String(v) }, l)))),
+    },
+    // lingua
+    tr: (s) => I18N.tr(s),
+    get lang() { return I18N.lang; },
+    get locale() { return I18N.locale; },
+    i18n: window.I18N_EN,
+    uid,
+  });
+
   // ================================================================ boot
   async function init() {
     S = await api.getState();
@@ -1828,7 +2319,9 @@
     pruneHistory();
     if (S.activeWorkspace && !S.workspaces.some((w) => w.id === S.activeWorkspace)) S.activeWorkspace = null;
 
+    S.feat = S.feat && typeof S.feat === 'object' ? S.feat : {};
     I18N.init(S.settings.language || 'auto');
+    await loadFeatures();
     applyAppearance();
     bindEvents();
     renderTodos();
@@ -1848,6 +2341,11 @@
     if (S.activeService) await activate(S.activeService);
     updateWelcome();
     updateTotals();
+    // le funzioni aggiuntive partono quando l'interfaccia è pronta
+    for (const f of FX.features) {
+      try { await f.init?.(); } catch (err) { console.error(`[feature ${f.id}]`, err); }
+    }
+    emit('ready');
   }
 
   init().catch((err) => {

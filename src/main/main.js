@@ -74,9 +74,11 @@ const DEFAULTS = {
   window: { width: 1320, height: 840 },
   security: null,
   sync: null,
+  feat: {},
 };
 
-const RENDERER_KEYS = ['settings', 'services', 'workspaces', 'activeWorkspace', 'activeService', 'todos', 'notifHistory'];
+// "feat" = dati delle funzioni aggiuntive gestiti dall'interfaccia (una chiave per funzione)
+const RENDERER_KEYS = ['settings', 'services', 'workspaces', 'activeWorkspace', 'activeService', 'todos', 'notifHistory', 'feat'];
 
 const store = new Store(path.join(app.getPath('userData'), 'controllo.json'), DEFAULTS);
 const settings = () => store.data.settings;
@@ -227,8 +229,9 @@ function openExternalSafe(url) {
   } catch { /* ignore */ }
 }
 
-function buildContextMenu(contents, p) {
+function buildContextMenu(contents, p, extra = []) {
   const t = [];
+  if (extra.length) { t.push(...extra); t.push({ type: 'separator' }); }
   if (p.misspelledWord) {
     for (const sug of (p.dictionarySuggestions || []).slice(0, 6)) {
       t.push({ label: sug, click: () => contents.replaceMisspelling(sug) });
@@ -276,8 +279,23 @@ function buildContextMenu(contents, p) {
   return Menu.buildFromTemplate(localize(t));
 }
 
+// Le funzioni aggiuntive (es. il browser) possono gestire le proprie sessioni: apertura di
+// nuove finestre e voci extra del menu contestuale.
+const sessionHandlers = new Map();
+// voci del menu "Strumenti" aggiunte dalle funzioni: { label, accelerator, command }
+const featureMenuItems = [];
+
 function setupGuestContents(contents) {
-  contents.setWindowOpenHandler(({ url }) => {
+  const handler = sessionHandlers.get(contents.session);
+  if (handler && typeof handler.setupContents === 'function') {
+    try { handler.setupContents(contents); } catch (err) { console.warn('[guest]', err.message); }
+  }
+  contents.setWindowOpenHandler((details) => {
+    const { url } = details;
+    if (handler && typeof handler.windowOpen === 'function') {
+      const res = handler.windowOpen(details, contents);
+      if (res) return res;
+    }
     if (url === 'about:blank' || isAuthUrl(url) || sameHost(url, contents.getURL())) {
       return {
         action: 'allow',
@@ -292,7 +310,8 @@ function setupGuestContents(contents) {
 
   contents.on('did-create-window', (child, { url }) => {
     setupGuestContents(child.webContents);
-    if (url === 'about:blank') {
+    // le sessioni gestite da una funzione (es. il browser integrato) tengono i popup nell'app
+    if (url === 'about:blank' && !sessionHandlers.has(contents.session)) {
       // Alcuni servizi aprono un about:blank e poi lo reindirizzano: i link esterni vanno nel browser
       const onNav = (e, legacyUrl) => {
         const navUrl = (e && e.url) || legacyUrl;
@@ -306,7 +325,21 @@ function setupGuestContents(contents) {
   });
 
   contents.on('context-menu', (_e, params) => {
-    buildContextMenu(contents, params).popup({ window: BrowserWindow.fromWebContents(contents) || win });
+    let extra = [];
+    const h = sessionHandlers.get(contents.session);
+    if (h && typeof h.contextMenu === 'function') {
+      try { extra = h.contextMenu(params, contents) || []; } catch { extra = []; }
+    }
+    const detachedId = detachedByContents.get(contents.id);
+    const dw = detachedId && detachedWindows.get(detachedId);
+    if (dw && !dw.isDestroyed()) {
+      extra = [
+        ...extra,
+        { label: 'Sempre in primo piano', type: 'checkbox', checked: dw.isAlwaysOnTop(), click: () => dw.setAlwaysOnTop(!dw.isAlwaysOnTop()) },
+        { label: 'Riporta in CONTROLLO.', click: () => { dw.close(); showWindow(); } },
+      ];
+    }
+    buildContextMenu(contents, params, extra).popup({ window: BrowserWindow.fromWebContents(contents) || win });
   });
 }
 
@@ -387,7 +420,8 @@ function createWindow() {
     wp.sandbox = true;
     wp.webSecurity = true;
     wp.spellcheck = !!settings().spellcheck;
-    if (!/^https?:\/\//i.test(params.src || '') || !String(params.partition || '').startsWith('persist:svc-')) {
+    // solo pagine web, in una sessione di servizio (persistente "persist:svc-…" o temporanea "svc-…")
+    if (!/^(https?:\/\/|about:blank$)/i.test(params.src || '') || !/^(persist:)?svc-[a-z0-9-]+$/i.test(String(params.partition || ''))) {
       e.preventDefault();
     }
   });
@@ -537,6 +571,10 @@ function buildMenu() {
         { label: 'Ricarica CONTROLLO.', accelerator: 'CmdOrCtrl+Shift+R', click: () => win?.webContents.reload() },
       ],
     },
+    ...(featureMenuItems.length ? [{
+      label: 'Strumenti',
+      submenu: featureMenuItems.map((m) => ({ label: m.label, accelerator: m.accelerator, click: a('command', m.command) })),
+    }] : []),
     { label: 'Aiuto', submenu: [{ label: 'Informazioni su CONTROLLO.', click: a('settings', 'info') }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(localize(template)));
@@ -692,7 +730,8 @@ async function serviceNotifIcon(url) {
 }
 
 const liveNotifications = new Set();
-ipcMain.on('notify', async (_e, p = {}) => {
+/** mostra una notifica di Windows; p.onClick (solo dal processo principale) sostituisce l'apertura del servizio */
+async function showNotification(p = {}) {
   if (!Notification.isSupported()) return;
   const icon = (await serviceNotifIcon(p.iconUrl)) || appIcon;
   const n = new Notification({
@@ -705,13 +744,90 @@ ipcMain.on('notify', async (_e, p = {}) => {
   const done = () => liveNotifications.delete(n);
   n.on('click', () => {
     showWindow();
-    send('activate-service', String(p.serviceId || ''), Number(p.notifId) || 0);
+    if (typeof p.onClick === 'function') p.onClick();
+    else send('activate-service', String(p.serviceId || ''), Number(p.notifId) || 0);
     done();
   });
   n.on('close', done);
   n.on('failed', done);
   n.show();
   if (win && !win.isFocused() && !settings().dnd) win.flashFrame(true);
+}
+ipcMain.on('notify', (_e, p = {}) => { showNotification({ ...p, onClick: undefined }); });
+
+// ---------------------------------------------------------------------------
+// Servizi aperti in una finestra separata (stessa sessione: si resta collegati)
+// ---------------------------------------------------------------------------
+const detachedWindows = new Map(); // serviceId → BrowserWindow
+const detachedByContents = new Map(); // webContents.id → serviceId
+
+ipcMain.handle('service:detach', (_e, id, opts = {}) => {
+  const part = partitionFor(id);
+  const existing = detachedWindows.get(id);
+  if (existing && !existing.isDestroyed()) { existing.show(); existing.focus(); return true; }
+  const url = String(opts.url || '');
+  if (!/^https?:\/\//i.test(url)) return false;
+  const name = String(opts.name || 'CONTROLLO.').slice(0, 80);
+  const ses = session.fromPartition(part);
+  configureSession(ses);
+  serviceSessions.add(ses);
+  const b = win && !win.isDestroyed() ? win.getBounds() : { x: 120, y: 120 };
+  const w = new BrowserWindow({
+    width: 1000, height: 760, x: b.x + 60, y: b.y + 50, minWidth: 360, minHeight: 300,
+    title: name, icon: appIcon, autoHideMenuBar: true, backgroundColor: '#ffffff', alwaysOnTop: !!opts.alwaysOnTop,
+    webPreferences: {
+      partition: part, preload: SERVICE_PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false,
+      spellcheck: !!settings().spellcheck, backgroundThrottling: false, additionalArguments: ['--controllo-detached'],
+    },
+  });
+  w.setMenuBarVisibility(false);
+  if (process.platform === 'win32') w.setAppDetails({ appId: APP_ID, appIconPath: process.execPath, appIconIndex: 0, relaunchDisplayName: APP_NAME });
+  const wcId = w.webContents.id;
+  detachedWindows.set(id, w);
+  detachedByContents.set(wcId, id);
+  setupGuestContents(w.webContents);
+  w.webContents.on('page-title-updated', (e, title) => { e.preventDefault(); w.setTitle(title && title !== name ? `${title} – ${name}` : name); });
+  w.webContents.on('did-finish-load', () => {
+    try {
+      w.webContents.setZoomFactor(Number(opts.zoom) || 1);
+      w.webContents.setAudioMuted(!!opts.muteAudio);
+      w.webContents.send('config', { darkMode: !!opts.darkMode, customCss: String(opts.customCss || '') });
+    } catch { /* ignore */ }
+  });
+  w.on('closed', () => {
+    detachedWindows.delete(id);
+    detachedByContents.delete(wcId);
+    send('detached-closed', id);
+  });
+  w.loadURL(url);
+  return true;
+});
+
+// Indietro/Avanti dei servizi: in Electron 45 canGoBack()/goBack() del tag <webview> non funzionano,
+// quindi si usa navigationHistory del webContents della webview (solo webview di servizio).
+ipcMain.handle('service:nav', (_e, wcId, action) => {
+  const { webContents } = require('electron');
+  const wc = webContents.fromId(Number(wcId));
+  if (!wc || wc.isDestroyed() || wc.getType() !== 'webview') return { back: false, forward: false };
+  const nh = wc.navigationHistory;
+  if (action === 'back' && nh.canGoBack()) nh.goBack();
+  else if (action === 'forward' && nh.canGoForward()) nh.goForward();
+  return { back: nh.canGoBack(), forward: nh.canGoForward() };
+});
+
+ipcMain.on('service:attach', (_e, id) => { const w = detachedWindows.get(String(id)); if (w && !w.isDestroyed()) w.close(); });
+ipcMain.on('service:detached-focus', (_e, id, notifId) => {
+  const w = detachedWindows.get(String(id));
+  if (!w || w.isDestroyed()) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+  if (notifId) w.webContents.send('notification-click', Number(notifId) || 0);
+});
+ipcMain.on('detached:host', (e, channel, payload) => {
+  const id = detachedByContents.get(e.sender.id);
+  if (!id || !['notification', 'unread'].includes(channel)) return;
+  send('detached-msg', id, channel, payload);
 });
 
 ipcMain.on('badge', (_e, b = {}) => {
@@ -787,6 +903,69 @@ ipcMain.handle('config:import', async () => {
 });
 
 ipcMain.on('open-external', (_e, url) => openExternalSafe(String(url || '')));
+
+// ---------------------------------------------------------------------------
+// Funzioni aggiuntive: ogni file in src/main/features/*.js esporta register(ctx).
+// I canali IPC devono chiamarsi "feat:<nome>:<azione>"; i dati vanno in store "featMain_<nome>".
+// ---------------------------------------------------------------------------
+const featureApis = new Map();
+const shutdownHooks = [];
+
+function featureContext(name) {
+  const key = `featMain_${name}`;
+  return {
+    name,
+    electron: require('electron'),
+    app, ipcMain, store, safeStorage, net, shell, dialog, session, BrowserWindow, Notification, nativeImage, screen, powerMonitor,
+    I18N_EN, T, uiLang, settings, appIcon, logoPNG,
+    userData: app.getPath('userData'),
+    srcDir: path.join(__dirname, '..'),
+    getWindow: () => win,
+    showWindow,
+    /** invia un evento all'interfaccia (solo canali "feat:…") */
+    send: (channel, ...args) => { if (/^feat:/.test(String(channel))) send(channel, ...args); },
+    notify: (p) => showNotification(p),
+    openExternal: openExternalSafe,
+    configureSession,
+    partitionFor,
+    /** handler: { windowOpen(details, contents) → {action}|null, contextMenu(params, contents) → [voci], setupContents(contents) } */
+    registerSessionHandler: (ses, handler) => sessionHandlers.set(ses, handler),
+    provide: (apiName, api) => featureApis.set(apiName, api),
+    use: (apiName) => featureApis.get(apiName),
+    getData: () => store.get(key),
+    setData: (v) => store.set(key, v),
+    onShutdown: (fn) => shutdownHooks.push(fn),
+    /** aggiunge una voce al menu "Strumenti": il clic esegue il comando registrato con CTRL.registerCommand({ id }) */
+    addMenuItem: (item) => { if (item?.label && item?.command) { featureMenuItems.push(item); if (app.isReady()) buildMenu(); } },
+    isLocked: () => !!store.get('security') && rendererLocked,
+  };
+}
+
+let rendererLocked = false;
+ipcMain.on('app:locked', (_e, v) => { rendererLocked = !!v; });
+
+function loadFeatures() {
+  const dir = path.join(__dirname, 'features');
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort()) {
+    try {
+      const mod = require(path.join(dir, f));
+      if (typeof mod.register === 'function') mod.register(featureContext(path.basename(f, '.js')));
+    } catch (err) {
+      console.error(`[feature ${f}]`, err);
+    }
+  }
+}
+
+ipcMain.handle('app:features', () => {
+  const dir = path.join(__dirname, '..', 'renderer', 'features');
+  if (!fs.existsSync(dir)) return { scripts: [], styles: [] };
+  const files = fs.readdirSync(dir).sort();
+  return {
+    scripts: files.filter((x) => x.endsWith('.js')).map((x) => `features/${x}`),
+    styles: files.filter((x) => x.endsWith('.css')).map((x) => `features/${x}`),
+  };
+});
 ipcMain.on('app:relaunch', () => { app.isQuitting = true; store.flush(); app.relaunch(); app.exit(0); });
 ipcMain.on('app:devtools', () => win?.webContents.openDevTools({ mode: 'detach' }));
 
@@ -797,7 +976,9 @@ app.on('second-instance', showWindow);
 
 app.whenReady().then(() => {
   // prima di mostrare l'interfaccia: applica eventuali modifiche fatte su un altro PC
-  try { sync.startup(); } catch (err) { console.warn('[sync]', err.message); }  createWindow();
+  try { sync.startup(); } catch (err) { console.warn('[sync]', err.message); }
+  loadFeatures();
+  createWindow();
   applySettings();
 
   setInterval(() => sync.poll(), 60 * 1000);
@@ -815,6 +996,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   app.isQuitting = true;
+  for (const fn of shutdownHooks) { try { fn(); } catch { /* ignore */ } }
   try { sync.flush(); } catch { /* ignore */ }
   store.flush();
 });
