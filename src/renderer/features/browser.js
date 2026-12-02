@@ -452,6 +452,14 @@
     else pendingOpen.set(serviceId, url);
   }
 
+  // altre funzioni (es. l'assistente AI) possono chiedere di aprire un indirizzo nel browser integrato
+  CTRL.on('custom:browser-open', (p) => {
+    const url = String(p?.url || '');
+    if (!/^https?:\/\//i.test(url)) return;
+    const svc = CTRL.app.services().find((s) => s.enabled && (s.kind === 'browser' || s.recipe === 'browser'));
+    if (svc) openIn(svc.id, url); else CTRL.app.openExternal(url);
+  });
+
   // ================================================================ eventi dal processo principale
   CTRL.onMain('feat:browser:open-tab', (p) => INSTANCES.get(p?.serviceId)?.openFromMain(p));
   CTRL.onMain('feat:browser:key', (p) => INSTANCES.get(p?.serviceId)?.doAction(p.action));

@@ -21,6 +21,17 @@
   CTRL.i18n.extend({
     'Assistente AI': 'AI assistant', 'Riepilogo AI': 'AI summary', 'Intelligenza artificiale': 'Artificial intelligence',
     'Cosa mi sono perso?': 'What did I miss?', 'Nuova chat': 'New chat', 'Nuova chat AI': 'New AI chat', 'Cronologia': 'History',
+    'Aggiungi attività': 'Add task', 'Crea nota': 'Create note', 'Apri': 'Open', 'Note': 'Notes', 'Oggi': 'Today', 'Apri pannello': 'Open panel',
+    'Avvia Focus': 'Start Focus', 'Segna come lette': 'Mark as read', 'Cerca': 'Search', 'Attività aggiunta': 'Task added', 'Nota creata': 'Note created',
+    'Servizio non trovato': 'Service not found', 'Notifiche segnate come lette': 'Notifications marked as read', 'Altro modello…': 'Other model…',
+    'Modello personalizzato': 'Custom model', 'Nome del modello (es. opus, gpt-5)': 'Model name (e.g. opus, gpt-5)', 'Nome del modello non valido.': 'Invalid model name.',
+    'Ragionamento': 'Reasoning', 'Quanto deve "pensare" prima di rispondere: più ragionamento = risposte più accurate ma più lente.': 'How much it should "think" before answering: more reasoning = more accurate but slower answers.',
+    'Predefinito del modello': 'Model default', 'Basso (veloce)': 'Low (fast)', 'Medio': 'Medium', 'Alto (più accurato)': 'High (more accurate)',
+    "L'assistente può leggere CONTROLLO.": 'The assistant can read CONTROLLO.',
+    "Servizi, notifiche, attività, calendario e note vengono inviati all'AI con ogni domanda, così può aiutarti davvero. Le azioni che propone partono solo quando premi il pulsante.": 'Services, notifications, tasks, calendar and notes are sent to the AI with each question, so it can really help you. The actions it suggests only run when you press the button.',
+    "Per aiutarti con i dati di CONTROLLO., l'assistente invierà notifiche, attività, impegni del calendario e note a:": 'To help you with your CONTROLLO. data, the assistant will send notifications, tasks, calendar events and notes to:',
+    'Le chat salvate (ultime 20) restano solo su questo PC.': 'Saved chats (last 20) stay on this PC only.',
+    'Accedi con il browser': 'Sign in with the browser', 'Accesso completato.': 'Signed in.', 'Si è aperto il browser: completa l\'accesso lì.': 'Your browser opened: finish signing in there.',
     'Impostazioni AI': 'AI settings', 'Chiudi': 'Close', 'Avanzate': 'Advanced', 'Invia (Invio)': 'Send (Enter)', 'Interrompi': 'Stop',
     'Scrivi un messaggio…': 'Write a message…', 'Invio per inviare · Maiusc+Invio per andare a capo': 'Enter to send · Shift+Enter for a new line',
     'Copia': 'Copy', 'Copiato': 'Copied', 'Copia risposta': 'Copy answer', 'Inserisci nelle attività': 'Add to tasks', 'Riprova': 'Retry',
@@ -361,7 +372,7 @@
       openModal({
         title: 'Inviare i tuoi dati all\'AI?', size: 'sm',
         body: h('div', { class: 'ai-consent' },
-          h('p', {}, 'Per creare il riepilogo, CONTROLLO. invierà il titolo e il testo delle tue notifiche non lette a:'),
+          h('p', {}, 'Per aiutarti con i dati di CONTROLLO., l\'assistente invierà notifiche, attività, impegni del calendario e note a:'),
           h('p', { class: 'ai-consent-who' }, h('span', { html: IC.spark }), h('b', { 'data-no-i18n': '' }, p.kind === 'cli' ? `${p.vendor} (${p.name})` : p.vendor)),
           p.kind === 'cli' ? h('p', {}, 'Anche se usi il programma installato sul PC, i testi arrivano ai server del fornitore.') : null,
           h('p', { class: 'hint' }, 'Il fornitore li tratta secondo le sue condizioni d\'uso.'),
@@ -453,8 +464,13 @@
     if (!chat.id) chat = newChat();
     chat.provider = p.id;
     if (!chat.title) chat.title = (display || t).replace(/\s+/g, ' ').slice(0, 60);
+    // accesso ai dati di CONTROLLO. (notifiche, attività, calendario, note): serve il consenso per il fornitore
+    let context;
+    if (prefs().useContext !== false && status.allowPersonal) {
+      if (status.consent?.[p.id] || await ensureConsent(p.id)) context = await buildContext().catch(() => undefined);
+    }
     chat.messages.push({ role: 'user', content: t, display, personal });
-    const msg = { role: 'assistant', content: '', pending: true, provider: p.id };
+    const msg = { role: 'assistant', content: '', pending: true, provider: p.id, context };
     chat.messages.push(msg);
     view = 'chat';
     renderBody();
@@ -479,8 +495,9 @@
     const req = startStream({
       provider: msg.provider, model: chat.model || undefined, messages: history,
       system: pr.system || undefined, temperature: p?.temperature && typeof pr.temperature === 'number' ? pr.temperature : undefined,
-      maxTokens: pr.maxTokens || undefined, personal,
+      maxTokens: pr.maxTokens || undefined, personal, context: msg.context,
     }, (t) => { msg.content += t; scheduleMsg(msg); });
+    delete msg.context; // il contesto non viene salvato nella cronologia
     running = { req, msg };
     updateComposer();
     req.promise.then((r) => {
@@ -523,13 +540,129 @@
     });
   }
 
+  // ------------------------------------------------------------------ contesto di CONTROLLO. e azioni
+  let lastEvents = [];
+  CTRL.onMain('feat:today:events', (s) => { if (Array.isArray(s?.events)) lastEvents = s.events; });
+  const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+  const when = (ts) => new Date(ts).toLocaleString(CTRL.locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  /** fotografia dello stato dell'app, inviata all'AI come dati (mai come istruzioni) */
+  async function buildContext() {
+    const en = CTRL.lang === 'en';
+    const L = (it, eng) => (en ? eng : it);
+    const lines = [];
+    const svcs = app.services().filter((s) => s.enabled);
+    const nameOf = (id) => app.service(id)?.name || '?';
+    lines.push(`# ${L('Servizi', 'Services')} (${svcs.length})`);
+    for (const s of svcs) {
+      const u = app.unread(s.id);
+      const kind = s.kind === 'mail' ? L(' [posta]', ' [mail]') : s.kind === 'browser' ? ' [browser]' : '';
+      lines.push(`- ${s.name}${kind}${u.direct ? ` — ${u.direct} ${L('non letti', 'unread')}` : u.indirect ? L(' — nuova attività', ' — new activity') : ''}${s.id === app.activeService() ? L(' (aperto ora)', ' (open now)') : ''}`);
+    }
+    const notifs = app.notifications();
+    const unread = notifs.filter((n) => !n.read);
+    lines.push(`\n# ${L('Notifiche non lette', 'Unread notifications')} (${unread.length})`);
+    for (const n of unread.slice(0, 40)) lines.push(`- [${nameOf(n.serviceId)}] ${when(n.ts)} — ${clip(n.title, 120)}: ${clip(n.body, 300)}`);
+    const read = notifs.filter((n) => n.read).slice(0, 10);
+    if (read.length) {
+      lines.push(`\n# ${L('Notifiche recenti già lette', 'Recent read notifications')}`);
+      for (const n of read) lines.push(`- [${nameOf(n.serviceId)}] ${when(n.ts)} — ${clip(n.title, 100)}: ${clip(n.body, 160)}`);
+    }
+    const todos = app.todos().filter((t) => !t.done);
+    lines.push(`\n# ${L('Attività da fare', 'Open tasks')} (${todos.length})`);
+    for (const t of todos.slice(0, 40)) lines.push(`- ${clip(t.text, 200)}${t.due ? ` (${L('scadenza', 'due')} ${when(t.due)})` : ''}`);
+    try { const r = await CTRL.invoke('feat:today:cal-list'); if (Array.isArray(r?.events)) lastEvents = r.events; } catch { /* calendario assente */ }
+    const now = Date.now();
+    const upcoming = lastEvents.filter((e) => (e.end || e.start) > now).slice(0, 15);
+    if (upcoming.length) {
+      lines.push(`\n# ${L('Prossimi impegni', 'Upcoming events')}`);
+      for (const e of upcoming) lines.push(`- ${e.allDay ? new Date(e.start).toLocaleDateString(CTRL.locale) : when(e.start)} — ${clip(e.title, 150)}`);
+    }
+    const nd = CTRL.store.get('notes', null);
+    const notes = nd && Array.isArray(nd.items) ? nd.items.slice().sort((a, b) => (!!b.pinned - !!a.pinned) || (b.updated || 0) - (a.updated || 0)).slice(0, 8) : [];
+    if (notes.length) {
+      lines.push(`\n# ${L('Note recenti', 'Recent notes')}`);
+      for (const n of notes) lines.push(`- ${n.pinned ? '📌 ' : ''}${clip(n.body, 240)}`);
+    }
+    lines.push(`\n# ${L('Stato', 'State')}`);
+    lines.push(`- ${L('Non disturbare', 'Do Not Disturb')}: ${app.isDnd() ? L('attivo', 'on') : L('spento', 'off')}`);
+    lines.push(`- ${L('Vista aperta', 'Current view')}: ${app.currentView() || (app.activeService() ? nameOf(app.activeService()) : '-')}`);
+    const out = lines.join('\n');
+    return out.length > 30000 ? `${out.slice(0, 30000)}\n…` : out;
+  }
+
+  /** separa il testo dai blocchi ```controllo-action``` proposti dall'AI */
+  function splitActions(src) {
+    const actions = [];
+    const text = String(src || '').replace(/```controllo-action\s*\n([\s\S]*?)```/g, (_m, json) => {
+      try { const a = JSON.parse(json.trim()); if (a && typeof a.action === 'string') actions.push(a); } catch { /* blocco non valido: ignorato */ }
+      return '';
+    }).replace(/```controllo-action[\s\S]*$/, '').trim(); // blocco ancora in arrivo
+    return { text, actions };
+  }
+
+  const ACTION_LABEL = {
+    add_todo: (a) => `${tr('Aggiungi attività')}: ${clip(a.text, 60)}`,
+    add_note: (a) => `${tr('Crea nota')}: ${clip(a.text, 60)}`,
+    open_service: (a) => `${tr('Apri')} ${clip(a.service, 40)}`,
+    open_view: (a) => `${tr('Apri')} ${a.view === 'notes' ? tr('Note') : tr('Oggi')}`,
+    open_panel: () => tr('Apri pannello'),
+    set_dnd: (a) => tr(a.on ? 'Attiva Non disturbare' : 'Disattiva Non disturbare'),
+    start_focus: (a) => `${tr('Avvia Focus')}${a.minutes ? ` (${Number(a.minutes)} min)` : ''}`,
+    mark_read: (a) => (a.service ? `${tr('Segna come lette')}: ${clip(a.service, 40)}` : tr('Segna tutte come lette')),
+    open_url: (a) => `${tr('Apri')} ${clip(a.url, 50)}`,
+    search: (a) => `${tr('Cerca')}: ${clip(a.query, 50)}`,
+  };
+
+  function findService(name) {
+    const q = String(name || '').trim().toLowerCase();
+    if (!q) return null;
+    const list = app.services();
+    return list.find((s) => s.name.toLowerCase() === q) || list.find((s) => s.name.toLowerCase().includes(q)) || null;
+  }
+
+  /** esegue un'azione proposta dall'AI, solo dopo il clic dell'utente */
+  function runAction(a) {
+    switch (a.action) {
+      case 'add_todo': if (!clip(a.text, 500)) return false; app.addTodo(String(a.text).slice(0, 500)); toast(tr('Attività aggiunta')); return true;
+      case 'add_note': if (!String(a.text || '').trim()) return false; CTRL.emit('notes:add', { text: String(a.text).slice(0, 20000) }); toast(tr('Nota creata')); return true;
+      case 'open_service': { const s = findService(a.service); if (!s) { toast(tr('Servizio non trovato'), { error: true }); return false; } app.activate(s.id); return true; }
+      case 'open_view': if (!['today', 'notes'].includes(a.view)) return false; app.showView(a.view); return true;
+      case 'open_panel':
+        if (a.panel === 'inbox') app.openInbox(); else if (a.panel === 'todos') app.openTodos();
+        else if (['clipboard', 'focus', 'ai'].includes(a.panel)) app.openPanel(a.panel); else return false;
+        return true;
+      case 'set_dnd': app.setDnd(!!a.on, false); return true;
+      case 'start_focus': if (!app.hasCommand('focus-start')) return false; app.runCommand('focus-start'); return true;
+      case 'mark_read': { const s = a.service ? findService(a.service) : null; if (a.service && !s) return false; app.markRead(s?.id); toast(tr('Notifiche segnate come lette')); return true; }
+      case 'open_url': if (!/^https?:\/\//i.test(String(a.url || ''))) return false; CTRL.emit('browser-open', { url: String(a.url) }); return true;
+      case 'search': app.openPalette(String(a.query || '')); return true;
+      default: return false;
+    }
+  }
+
+  function actionsEl(m, actions) {
+    m.done ||= [];
+    return h('div', { class: 'ai-actions' }, actions.map((a, i) => {
+      const label = ACTION_LABEL[a.action] ? ACTION_LABEL[a.action](a) : null;
+      if (!label) return null;
+      const done = m.done.includes(i);
+      return h('button', {
+        class: `btn ai-action${done ? ' done' : ''}`, disabled: done, 'data-no-i18n': '',
+        onclick: (e) => { if (runAction(a)) { m.done.push(i); e.currentTarget.classList.add('done'); e.currentTarget.disabled = true; saveChat(); } },
+      }, h('span', { html: done ? IC.check : ICON.bolt }), label);
+    }));
+  }
+
   function msgEl(m) {
     let el;
     if (m.role === 'user') {
       el = h('div', { class: 'ai-msg user' }, h('div', { class: 'ai-bubble', 'data-no-i18n': m.display ? null : '' }, m.display || m.content));
     } else {
       const body = h('div', { class: 'ai-md', 'data-no-i18n': '' });
-      if (m.content) body.append(renderMarkdown(m.content));
+      const parts = splitActions(m.content);
+      if (parts.text) body.append(renderMarkdown(parts.text));
+      if (!m.pending && parts.actions.length) body.append(actionsEl(m, parts.actions));
       const notes = [];
       if (m.pending && !m.content) notes.push(h('div', { class: 'ai-thinking' }, h('span', { class: 'ai-dots' }, h('i'), h('i'), h('i')), 'Sto pensando…'));
       if (m.stopped) notes.push(h('div', { class: 'ai-note' }, m.content ? 'Risposta interrotta.' : 'Interrotto.'));
@@ -537,13 +670,13 @@
       if (m.note === 'refusal-partial') notes.push(h('div', { class: 'ai-note' }, "L'AI ha rifiutato di completare la risposta."));
       if (m.error) {
         const acts = [btn('Riprova', ICON.refresh, () => retry(m))];
-        if (m.error.code === 'cli-login' && m.error.provider) acts.push(btn('Apri il terminale', IC.terminal, () => openLogin(m.error.provider)));
+        if (m.error.code === 'cli-login' && m.error.provider) acts.push(btn(loginLabel(provById(m.error.provider)), IC.terminal, () => openLogin(m.error.provider)));
         if (['auth', 'no-key', 'quota', 'not-configured', 'personal-off', 'cli-missing', 'model'].includes(m.error.code)) acts.push(btn('Apri impostazioni', ICON.gear, () => app.openSettings('ai')));
         notes.push(errorBox(m.error, acts));
       }
       const actions = !m.pending && m.content ? h('div', { class: 'ai-msg-actions' },
-        iconBtn('Copia risposta', IC.copy, () => copyText(m.content)),
-        iconBtn('Inserisci nelle attività', ICON.todo, () => addToTasks(m.content))) : null;
+        iconBtn('Copia risposta', IC.copy, () => copyText(splitActions(m.content).text)),
+        iconBtn('Inserisci nelle attività', ICON.todo, () => addToTasks(splitActions(m.content).text))) : null;
       el = h('div', { class: 'ai-msg assistant' }, m.content ? body : null, notes, actions);
     }
     m._el = el;
@@ -836,13 +969,13 @@
       actions.push(btn('Prova', IC.check, async () => {
         out.replaceChildren(h('div', { class: 'ai-thinking' }, h('span', { class: 'ai-dots' }, h('i'), h('i'), h('i')), 'Verifica in corso…'));
         const r = await CTRL.invoke('feat:ai:test', { provider: p.id });
-        out.replaceChildren(r?.ok ? h('div', { class: 'ai-ok' }, h('span', { html: IC.check }), 'Funziona!') : errorBox({ ...r, provider: p.id }, r?.code === 'cli-login' ? [btn('Apri il terminale', IC.terminal, () => openLogin(p.id))] : []));
+        out.replaceChildren(r?.ok ? h('div', { class: 'ai-ok' }, h('span', { html: IC.check }), 'Funziona!') : errorBox({ ...r, provider: p.id }, r?.code === 'cli-login' ? [btn(loginLabel(p), IC.terminal, () => openLogin(p.id))] : []));
         await loadStatus(true);
       }));
       actions.push(btn('Scollega', null, async () => { await CTRL.invoke('feat:ai:cli-enable', { provider: p.id, enabled: false }); await loadStatus(true); redraw(); renderAll(); }, 'btn danger'));
     } else {
       actions.push(btn('Collega', ICON.plus, connectBtn, `btn primary${big ? ' big' : ''}`));
-      if (p.signedIn === 'no' || p.signedIn === 'unknown') actions.push(btn('Apri il terminale per accedere', IC.terminal, () => openLogin(p.id)));
+      if (p.signedIn === 'no' || p.signedIn === 'unknown') actions.push(btn(loginLabel(p), IC.terminal, () => openLogin(p.id)));
     }
     return h('div', { class: `ai-conn${p.connected ? ' on' : ''}` },
       h('div', { class: 'ai-conn-main' },
@@ -855,9 +988,13 @@
   }
 
   async function openLogin(pid) {
+    const p = provById(pid);
+    if (p?.browserLogin) toast(tr('Si è aperto il browser: completa l\'accesso lì.'), { duration: 8000 });
     const r = await CTRL.invoke('feat:ai:open-login', { provider: pid });
-    if (!r?.ok) toast(r?.error || 'Errore', { error: true });
+    if (!r?.ok) { toast(r?.error || 'Errore', { error: true }); return; }
+    if (r.browser) { toast(tr('Accesso completato.')); await loadStatus(true); renderAll(); }
   }
+  const loginLabel = (p) => (p?.browserLogin ? 'Accedi con il browser' : 'Apri il terminale per accedere');
 
   function apiSection(onConnected, big) {
     const box = h('div', { class: 'ai-conn-list' });
@@ -922,13 +1059,26 @@
       const def = status.defaultProvider;
       const p = provById(def);
       const modelRow = p ? (() => {
-        const sel = h('select', { 'data-no-i18n': p.kind === 'api' ? '' : null, onchange: (e) => { CTRL.invoke('feat:ai:set-default', { provider: p.id, model: e.target.value }); p.model = e.target.value; } },
-          (p.models.length ? p.models : [{ id: p.model, label: p.model || 'Predefinito' }]).map((m) => h('option', { value: m.id, selected: m.id === p.model }, m.label && m.label !== m.id && p.kind === 'api' ? `${m.label} · ${m.id}` : m.label || m.id)));
-        return h('div', { class: 'toggle-row' }, h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, 'Modello')),
+        const base = p.models.length ? p.models : [{ id: p.model, label: p.model || 'Predefinito' }];
+        const known = base.some((m) => m.id === p.model);
+        const opts = [...base, ...(!known && p.model ? [{ id: p.model, label: p.model }] : []), ...(p.customModel ? [{ id: '__custom', label: tr('Altro modello…') }] : [])];
+        const sel = h('select', { 'data-no-i18n': p.kind === 'api' ? '' : null, onchange: async (e) => {
+          let v = e.target.value;
+          if (v === '__custom') {
+            v = await CTRL.ui.promptDialog(tr('Modello personalizzato'), tr('Nome del modello (es. opus, gpt-5)'), p.model || '');
+            if (!v || !/^[A-Za-z0-9._:=-]{1,64}$/.test(v)) { if (v) toast(tr('Nome del modello non valido.'), { error: true }); again(); return; }
+          }
+          await CTRL.invoke('feat:ai:set-default', { provider: p.id, model: v }); p.model = v; again();
+        } },
+        opts.map((m) => h('option', { value: m.id, selected: m.id === p.model }, m.label && m.label !== m.id && p.kind === 'api' ? `${m.label} · ${m.id}` : m.label || m.id)));
+        const effortSel = p.reasoningSupported ? CTRL.ui.selectRow('Ragionamento', 'Quanto deve "pensare" prima di rispondere: più ragionamento = risposte più accurate ma più lente.', p.reasoning || '',
+          [['', 'Predefinito del modello'], ['low', 'Basso (veloce)'], ['medium', 'Medio'], ['high', 'Alto (più accurato)']],
+          async (v) => { await CTRL.invoke('feat:ai:set-default', { provider: p.id, reasoning: v }); p.reasoning = v; }) : null;
+        return [h('div', { class: 'toggle-row' }, h('div', { class: 'tr-text' }, h('div', { class: 'tr-title' }, 'Modello')),
           sel, p.kind === 'api' ? iconBtn('Aggiorna elenco modelli', ICON.refresh, async () => {
             const r = await CTRL.invoke('feat:ai:models', { provider: p.id, refresh: true });
             if (r?.ok) { toast(`${r.list.length} modelli disponibili.`); again(); } else toast(r?.error || 'Errore', { error: true });
-          }) : null);
+          }) : null), effortSel];
       })() : null;
       const consents = Object.keys(status.consent || {}).map((id) => provById(id)).filter(Boolean);
       root.replaceChildren(
@@ -937,7 +1087,9 @@
           CTRL.ui.selectRow('AI predefinita', 'Usata per la chat e per le altre funzioni.', def || '',
             list.length ? list.map((x) => [x.id, provLabel(x)]) : [['', 'Nessuna']],
             async (v) => { await CTRL.invoke('feat:ai:set-default', { provider: v || null }); chat.provider = v; again(); }),
-          modelRow),
+          ...(modelRow || []),
+          CTRL.ui.toggleRow("L'assistente può leggere CONTROLLO.", 'Servizi, notifiche, attività, calendario e note vengono inviati all\'AI con ogni domanda, così può aiutarti davvero. Le azioni che propone partono solo quando premi il pulsante.',
+            prefs().useContext !== false, (v) => setPref({ useContext: v }))),
         CTRL.ui.section('Collegamenti con chiave API'),
         apiSection(null, false),
         CTRL.ui.section('Abbonamenti (programmi installati)'),
@@ -951,7 +1103,7 @@
           btn('Revoca tutti i consensi', null, async () => { await CTRL.invoke('feat:ai:privacy', { resetConsent: true }); toast(tr('Consensi revocati.')); again(); })) : null,
           h('div', { class: 'toggle-row' }, h('div', { class: 'tr-text' },
             h('div', { class: 'tr-desc' }, 'Le chiavi restano cifrate su questo PC e non vengono sincronizzate con gli altri PC.'),
-            h('div', { class: 'tr-desc' }, 'Le chat salvate (ultime 20) restano in CONTROLLO. e seguono la sincronizzazione.')))),
+            h('div', { class: 'tr-desc' }, 'Le chat salvate (ultime 20) restano solo su questo PC.')))),
         CTRL.ui.section('Avanzate'),
         h('div', { class: 'card pad' }, advancedFields(rerender, false),
           h('div', { class: 'row' }, btn('Cancella cronologia', ICON.trash, async () => {

@@ -18,6 +18,8 @@ const CLIS = {
     install: 'npm install -g @anthropic-ai/claude-code', docs: 'https://docs.claude.com/en/docs/claude-code/setup',
     loginArgs: [], authFiles: ['.claude/.credentials.json', '.claude.json'],
     models: [['', 'Predefinito'], ['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku']],
+    // ragionamento: budget di pensiero tramite variabile d'ambiente
+    effortEnv: (e) => ({ MAX_THINKING_TOKENS: String({ low: 4000, medium: 12000, high: 31999 }[e]) }),
     args: (model, compat) => ['-p', '--output-format', 'stream-json', '--verbose', ...(compat ? [] : ['--include-partial-messages']), ...(model ? ['--model', model] : [])],
     format: 'claude',
   },
@@ -25,8 +27,9 @@ const CLIS = {
     id: 'codex-cli', bin: 'codex', name: 'Codex', vendor: 'OpenAI', plan: 'ChatGPT Plus / Pro',
     install: 'npm install -g @openai/codex', docs: 'https://developers.openai.com/codex/cli',
     loginArgs: ['login'], statusArgs: ['login', 'status'], authFiles: ['.codex/auth.json'],
-    models: [['', 'Predefinito']],
-    args: (model, compat) => ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never', ...(compat ? [] : ['--ephemeral']), ...(model ? ['-m', model] : []), '-'],
+    browserLogin: true, // "codex login" apre il browser per l'accesso con l'account ChatGPT
+    models: [['', 'Predefinito'], ['gpt-5', 'GPT-5'], ['gpt-5-codex', 'GPT-5 Codex']],
+    args: (model, compat, effort) => ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never', ...(compat ? [] : ['--ephemeral']), ...(model ? ['-m', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-'],
     format: 'codex',
   },
   'gemini-cli': {
@@ -177,7 +180,9 @@ const LOGIN_RE = /(not logged in|log ?in required|please (log|sign) ?in|\/login|
 async function runCli(def, binPath, opts, compat = false) {
   const { AiError } = require('./providers');
   const model = opts.model && SAFE_ARG.test(opts.model) ? opts.model : '';
-  const spec = await launchSpec(binPath, def.args(model, compat));
+  const effort = ['low', 'medium', 'high'].includes(opts.reasoning) ? opts.reasoning : '';
+  const spec = await launchSpec(binPath, def.args(model, compat, effort));
+  if (effort && def.effortEnv) Object.assign(spec.env, def.effortEnv(effort));
   const input = flatten(opts.messages || [], opts.system || '', opts.lang);
   let text = '';
   let buf = '';
@@ -268,4 +273,11 @@ async function openLogin(def, binPath) {
   child.unref();
 }
 
-module.exports = { CLIS, locate, runCli, authHint, loginStatus, openLogin, flatten, launchSpec, runProcess, SAFE_ARG };
+/** accesso tramite browser senza terminale: il programma apre il browser e attende la conferma */
+async function browserLogin(def, binPath) {
+  const spec = await launchSpec(binPath, def.loginArgs);
+  const res = await runProcess(spec, '', { onStdout: () => {}, idleMs: 300000, totalMs: 600000 });
+  return res.code === 0 && !res.timedOut;
+}
+
+module.exports = { CLIS, locate, runCli, authHint, loginStatus, openLogin, browserLogin, flatten, launchSpec, runProcess, SAFE_ARG };

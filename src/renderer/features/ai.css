@@ -189,3 +189,9 @@
 
 [data-theme=dark] .ai-badge.ok { color: #4ade80; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .ai-badge.ok { color: #4ade80; } }
+
+/* azioni proposte dall'assistente */
+.ai-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ai-action { justify-content: flex-start; text-align: left; white-space: normal; border-color: var(--accent); }
+.ai-action span svg { width: 14px; height: 14px; }
+.ai-action.done { opacity: .6; border-color: var(--border); cursor: default; }
