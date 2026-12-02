@@ -35,7 +35,7 @@
 .today-edit-hint { flex: 1; min-width: 220px; color: var(--muted); }
 .today-edit-toggle { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; cursor: pointer; }
 
-.today-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.today-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .today-card {
   background: var(--today-card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--today-soft);
   padding: 14px 16px 16px; min-width: 0; transition: box-shadow .15s, transform .15s, opacity .15s, border-color .15s;

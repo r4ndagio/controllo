@@ -403,6 +403,75 @@
   const providers = () => (providersP ||= inv('providers').catch(() => []));
 
   // ================================================================ client
+  async function mailAttachment(id, folder, uid, a, mode) {
+    const res = await inv('attachment', id, folder, uid, a.idx, mode).catch((e) => ({ ok: false, error: String(e.message || e) }));
+    if (res && res.ok && mode === 'save') toast('Allegato salvato', { action: { label: tr('Mostra'), fn: () => inv('show-file', res.path) } });
+    else if (res && !res.ok && !res.canceled) toast(res.error || 'Operazione non riuscita', { error: true });
+  }
+
+  function readMessage(m, { showImages, isAllowedSender, allowImages, allowSender, openLink, onKey, attachment }) {
+    const from = m.from[0];
+    const sender = (from?.address || '').toLowerCase();
+    const allow = showImages || !!(sender && isAllowedSender?.(sender));
+    const body = h('div', { class: 'mail-body' });
+    let remote = false;
+    if (m.html) {
+      const built = buildSrcdoc(m.html, { allowRemote: allow, inline: m.inline });
+      remote = built.remote;
+      body.append(htmlFrame(built.srcdoc, openLink, onKey));
+    } else {
+      body.append(renderPlain(m.text, openLink));
+    }
+    const recips = (label, list) => (list && list.length ? h('div', { class: 'mail-recips' }, h('span', { class: 'mail-recips-l' }, label),
+      h('span', { 'data-no-i18n': '' }, list.map(fullAddr).join(', '))) : null);
+    const imgBar = remote && !allow ? h('div', { class: 'mail-imgbar' }, h('span', { html: MI.image }), h('span', { class: 'grow' }, 'Immagini esterne bloccate'),
+      h('button', { class: 'btn', onclick: allowImages }, 'Mostra'),
+      sender && allowSender ? h('button', { class: 'btn', onclick: () => allowSender(sender) }, 'Sempre per questo mittente') : null) : null;
+    const atts = m.attachments.length ? h('div', { class: 'mail-atts' }, m.attachments.map((a) => h('div', { class: 'mail-attch' },
+      h('button', { class: 'mail-attch-open', title: 'Apri', onclick: () => attachment(a, 'open') }, h('span', { html: MI.file }),
+        h('span', { class: 'mail-attch-name', 'data-no-i18n': '' }, a.filename), h('span', { class: 'mail-attch-size' }, fmtSize(a.size))),
+      h('button', { class: 'icon-btn', title: 'Salva…', html: ICON.download, onclick: () => attachment(a, 'save') })))) : null;
+    return h('div', { class: 'mail-read' },
+      h('h1', { class: 'mail-read-subject', 'data-no-i18n': '' }, m.subject || tr('(senza oggetto)')),
+      h('div', { class: 'mail-read-head' }, avatar(from),
+        h('div', { class: 'grow mail-read-who' },
+          h('div', { 'data-no-i18n': '' }, h('b', {}, who(from) || tr('(sconosciuto)')), from?.name && from?.address ? h('span', { class: 'mail-addr' }, ` <${from.address}>`) : null),
+          recips('A:', m.to), recips('Cc:', m.cc), recips('Ccn:', m.bcc)),
+        h('div', { class: 'mail-read-date', 'data-no-i18n': '' }, longDate(m.date))),
+      imgBar, atts, body);
+  }
+
+  function htmlFrame(srcdoc, openLink, onKey) {
+    const frame = h('iframe', { class: 'mail-frame', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer', title: 'Messaggio' });
+    frame.srcdoc = srcdoc;
+    const fit = () => {
+      try {
+        const d = frame.contentDocument;
+        if (!d || !d.documentElement) return;
+        frame.style.height = `${Math.max(80, d.documentElement.scrollHeight + 4)}px`;
+      } catch { /* contenuto non accessibile */ }
+    };
+    frame.addEventListener('load', () => {
+      fit();
+      try {
+        const d = frame.contentDocument;
+        d.addEventListener('click', (e) => {
+          const a = e.target.closest && e.target.closest('a[href]');
+          if (!a) return;
+          e.preventDefault();
+          const href = a.getAttribute('href') || '';
+          if (href.startsWith('#')) return;
+          openLink(href);
+        });
+        d.addEventListener('load', fit, true); // immagini
+        if (onKey) d.addEventListener('keydown', onKey, true);
+      } catch { /* ignore */ }
+      setTimeout(fit, 300);
+      setTimeout(fit, 1500);
+    });
+    return frame;
+  }
+
   function createClient(el, ctx) {
     const id = ctx.service().id;
     const host = h('div', { class: 'mail-host' });
@@ -1147,67 +1216,12 @@
         fill(dom.reader, readerToolbar(), h('div', { class: 'mail-empty' }, h('div', { class: 'spinner' })));
         return;
       }
-      const m = S.message;
-      const from = m.from[0];
-      const sender = (from?.address || '').toLowerCase();
-      const allow = S.showImages || (sender && allowedSenders().has(sender));
-      const body = h('div', { class: 'mail-body' });
-      let remote = false;
-      if (m.html) {
-        const built = buildSrcdoc(m.html, { allowRemote: allow, inline: m.inline });
-        remote = built.remote;
-        body.append(htmlFrame(built.srcdoc));
-      } else {
-        body.append(renderPlain(m.text, openLink));
-      }
-      const recips = (label, list) => (list && list.length ? h('div', { class: 'mail-recips' }, h('span', { class: 'mail-recips-l' }, label),
-        h('span', { 'data-no-i18n': '' }, list.map(fullAddr).join(', '))) : null);
-      const imgBar = remote && !allow ? h('div', { class: 'mail-imgbar' }, h('span', { html: MI.image }), h('span', { class: 'grow' }, 'Immagini esterne bloccate'),
-        h('button', { class: 'btn', onclick: () => { S.showImages = true; renderReader(); } }, 'Mostra'),
-        sender ? h('button', { class: 'btn', onclick: () => { setPref('allowImages', [...allowedSenders(), sender].slice(-500)); renderReader(); } }, 'Sempre per questo mittente') : null) : null;
-      const atts = m.attachments.length ? h('div', { class: 'mail-atts' }, m.attachments.map((a) => h('div', { class: 'mail-attch' },
-        h('button', { class: 'mail-attch-open', title: 'Apri', onclick: () => attachment(a, 'open') }, h('span', { html: MI.file }),
-          h('span', { class: 'mail-attch-name', 'data-no-i18n': '' }, a.filename), h('span', { class: 'mail-attch-size' }, fmtSize(a.size))),
-        h('button', { class: 'icon-btn', title: 'Salva…', html: ICON.download, onclick: () => attachment(a, 'save') })))) : null;
-      fill(dom.reader, readerToolbar(), h('div', { class: 'mail-read' },
-        h('h1', { class: 'mail-read-subject', 'data-no-i18n': '' }, m.subject || tr('(senza oggetto)')),
-        h('div', { class: 'mail-read-head' }, avatar(from),
-          h('div', { class: 'grow mail-read-who' },
-            h('div', { 'data-no-i18n': '' }, h('b', {}, who(from) || tr('(sconosciuto)')), from?.name && from?.address ? h('span', { class: 'mail-addr' }, ` <${from.address}>`) : null),
-            recips('A:', m.to), recips('Cc:', m.cc), recips('Ccn:', m.bcc)),
-          h('div', { class: 'mail-read-date', 'data-no-i18n': '' }, longDate(m.date))),
-        imgBar, atts, body));
-    }
-
-    function htmlFrame(srcdoc) {
-      const frame = h('iframe', { class: 'mail-frame', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer', title: 'Messaggio' });
-      frame.srcdoc = srcdoc;
-      const fit = () => {
-        try {
-          const d = frame.contentDocument;
-          if (!d || !d.documentElement) return;
-          frame.style.height = `${Math.max(80, d.documentElement.scrollHeight + 4)}px`;
-        } catch { /* contenuto non accessibile */ }
-      };
-      frame.addEventListener('load', () => {
-        fit();
-        try {
-          const d = frame.contentDocument;
-          d.addEventListener('click', (e) => {
-            const a = e.target.closest && e.target.closest('a[href]');
-            if (!a) return;
-            e.preventDefault();
-            const href = a.getAttribute('href') || '';
-            if (href.startsWith('#')) return;
-            openLink(href);
-          });
-          d.addEventListener('load', fit, true); // immagini
-          d.addEventListener('keydown', (e) => onKey(e), true);
-        } catch { /* ignore */ }
-        setTimeout(fit, 300);
-        setTimeout(fit, 1500);
-      });
-      return frame;
+      fill(dom.reader, readerToolbar(), readMessage(S.message, {
+        showImages: S.showImages, isAllowedSender: (sender) => allowedSenders().has(sender),
+        allowImages: () => { S.showImages = true; renderReader(); },
+        allowSender: (sender) => { setPref('allowImages', [...allowedSenders(), sender].slice(-500)); renderReader(); },
+        openLink, onKey, attachment,
+      }));
     }
 
     function openLink(href) {
@@ -1222,10 +1236,8 @@
       if (url.protocol === 'http:' || url.protocol === 'https:') CTRL.app.openExternal(url.href);
     }
 
-    async function attachment(a, mode) {
-      const res = await inv('attachment', id, S.message.folder, S.message.uid, a.idx, mode).catch((e) => ({ ok: false, error: String(e.message || e) }));
-      if (res && res.ok && mode === 'save') toast('Allegato salvato', { action: { label: tr('Mostra'), fn: () => inv('show-file', res.path) } });
-      else if (res && !res.ok && !res.canceled) toast(res.error || 'Operazione non riuscita', { error: true });
+    function attachment(a, mode) {
+      return mailAttachment(id, S.message.folder, S.message.uid, a, mode);
     }
 
     function closeReader() {
@@ -1823,19 +1835,24 @@
     instance?.openMessage(folder, uid);
   }
 
-  let reloadUnified;
+  let reloadUnified, clearUnifiedReader;
   CTRL.registerView({
     id: 'unified-mail', title: 'Posta unificata', sidebar: true, order: 20, icon: MI.mail,
     render(container) {
-      const search = h('input', { type: 'search', placeholder: 'Cerca per oggetto o mittente', 'aria-label': 'Cerca per oggetto o mittente' });
-      const account = h('select', { 'aria-label': 'Account di posta' });
+      const search = h('input', { type: 'search', class: 'mail-search', placeholder: 'Cerca per oggetto o mittente', 'aria-label': 'Cerca per oggetto o mittente' });
+      const account = h('select', { class: 'unified-mail-account-select', 'aria-label': 'Account di posta' });
+      const accounts = h('nav', { class: 'mail-folders', 'aria-label': 'Account di posta' });
       const unread = h('input', { type: 'checkbox' });
-      const status = h('p', { class: 'hint', role: 'status' });
-      const list = h('div', { class: 'unified-mail-list' });
-      const refresh = h('button', { class: 'btn', onclick: () => load(true) }, 'Aggiorna');
-      const setup = h('button', { class: 'btn primary', hidden: true, onclick: () => CTRL.app.addService('mail') }, 'Configura account di posta');
+      const status = h('p', { class: 'mail-list-sub unified-mail-status', role: 'status' });
+      const list = h('div', { class: 'mail-list' });
+      const reader = h('section', { class: 'mail-reader' });
+      const root = h('div', { class: 'mail unified-mail' });
+      const refresh = h('button', { class: 'icon-btn', title: 'Aggiorna', 'aria-label': 'Aggiorna', html: ICON.refresh, onclick: () => load(true) });
+      const setup = h('button', { class: 'btn', hidden: true, onclick: () => CTRL.app.addService('mail') }, 'Configura account di posta');
       let members = [], items = [], limit = 50, request = 0, refreshing = false, reloadTimer;
+      let selected, message, showImages, returningTo;
       const fold = (text) => String(text || '').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+      const same = (a, b) => a && b && a.id === b.id && a.folder === b.folder && a.uid === b.uid;
 
       function renderList() {
         const query = fold(search.value.trim());
@@ -1843,16 +1860,94 @@
         const rows = items.filter((m) =>
           (!account.value || account.value === m.id) && (!unread.checked || !m.seen)
           && (!query || [m.subject, m.from?.name, m.from?.address].some((value) => fold(value).includes(query))));
-        list.replaceChildren(...rows.slice(0, limit).map((message) =>
-          h('button', { class: `unified-mail-row${message.seen ? '' : ' unread'}`, onclick: () => openInboxMessage(message) },
-            h('span', { class: 'unified-mail-subject', 'data-no-i18n': '' }, message.subject || tr('(senza oggetto)')),
-            h('small', { 'data-no-i18n': '' }, `${who(message.from)} · ${names.get(message.id)} · ${shortDate(message.date)}`))));
-        if (members.length && !rows.length) list.append(h('p', { class: 'hint' }, 'Nessun messaggio corrisponde ai filtri.'));
-        if (rows.length > limit) list.append(h('button', { class: 'btn', onclick: () => {
+        const scroll = list.scrollTop;
+        list.replaceChildren(...rows.slice(0, limit).map((row) =>
+          h('button', { class: `mail-row unified-mail-row${row.seen ? '' : ' unread'}${same(selected, row) ? ' active' : ''}`,
+            'aria-pressed': String(!!same(selected, row)), onclick: (event) => {
+              returningTo = event.currentTarget;
+              void openMessage(row);
+            } },
+          h('span', { class: 'mail-dot' }),
+          h('span', { class: 'mail-row-main', 'data-no-i18n': '' },
+            h('span', { class: 'mail-row-top' }, h('span', { class: 'mail-from' }, who(row.from) || tr('(sconosciuto)')),
+              row.att ? h('span', { class: 'mail-att', html: MI.clip }) : null,
+              h('span', { class: 'mail-date' }, shortDate(row.date))),
+            h('span', { class: 'mail-subject' }, row.subject || tr('(senza oggetto)')),
+            !account.value ? h('span', { class: 'mail-snippet' }, names.get(row.id)) : null))));
+        if (members.length && !rows.length) list.append(h('div', { class: 'mail-empty' }, h('div', { html: MI.inbox }), h('p', {}, 'Nessun messaggio corrisponde ai filtri.')));
+        if (rows.length > limit) list.append(h('div', { class: 'mail-more' }, h('button', { class: 'btn', onclick: () => {
+          const firstNew = limit;
           limit += 50;
           renderList();
-          list.children[limit - 50]?.focus();
-        } }, 'Carica altri'));
+          list.children[firstNew]?.focus();
+        } }, 'Carica altri')));
+        list.scrollTop = scroll;
+      }
+
+      function renderReader(error) {
+        root.classList.toggle('reading', !!selected);
+        if (!selected) {
+          fill(reader, h('div', { class: 'mail-empty mail-reader-empty' }, h('div', { html: MI.mail }), h('p', {}, 'Seleziona un messaggio da leggere')));
+          return;
+        }
+        const row = selected;
+        const hadFocus = reader.contains(document.activeElement);
+        const member = members.find((m) => m.id === row.id);
+        const toolbar = h('div', { class: 'mail-toolbar' },
+          h('button', { class: 'icon-btn mail-back', title: 'Indietro', 'aria-label': 'Indietro', html: MI.back, onclick: () => closeReader(true) }),
+          h('span', { class: 'mail-list-sub unified-mail-reader-account', 'data-no-i18n': '' }, member?.email || member?.name),
+          h('button', { class: 'btn', onclick: () => openInboxMessage(row) }, 'Apri nell’account'));
+        fill(reader, toolbar, error ? h('div', { class: 'mail-empty' }, h('p', {}, error),
+          h('button', { class: 'btn', onclick: () => openMessage(row) }, 'Riprova')) : message ? readMessage(message, {
+          showImages, allowImages: () => { showImages = true; renderReader(); },
+          onKey: (event) => { if (event.key === 'Escape') closeReader(true); },
+          openLink: (href) => { if (/^(https?:|mailto:)/i.test(href)) CTRL.app.openExternal(href); },
+          attachment: (a, mode) => mailAttachment(row.id, row.folder, row.uid, a, mode),
+        }) : h('div', { class: 'mail-empty', role: 'status' }, h('div', { class: 'spinner' }), h('p', {}, 'Caricamento…')));
+        if (hadFocus) (toolbar.querySelector('.mail-back')?.getClientRects().length ? toolbar.firstElementChild : toolbar.lastElementChild)?.focus();
+      }
+
+      function closeReader(restoreFocus = false) {
+        selected = null;
+        message = null;
+        renderReader();
+        list.querySelector('.mail-row.active')?.classList.remove('active');
+        list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        if (restoreFocus) (returningTo?.isConnected ? returningTo : search).focus();
+        returningTo = null;
+      }
+
+      async function openMessage(row) {
+        const selection = { ...row };
+        selected = selection;
+        message = null;
+        showImages = false;
+        list.querySelector('.mail-row.active')?.classList.remove('active');
+        list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        returningTo?.classList.add('active');
+        returningTo?.setAttribute('aria-pressed', 'true');
+        renderReader();
+        if (reader.querySelector('.mail-back')?.getClientRects().length) reader.querySelector('.mail-back').focus();
+        const result = await inv('message', row.id, row.folder, row.uid).catch(() => null);
+        if (selected !== selection || CTRL.app.currentView() !== 'unified-mail' || CTRL.app.isLocked()) return;
+        if (!result?.ok || !result.message) { renderReader(result?.error || 'Impossibile aprire il messaggio.'); return; }
+        message = result.message;
+        renderReader();
+        if (!row.seen) {
+          const flags = await inv('flags', row.id, row.folder, [row.uid], ['\\Seen'], []).catch(() => null);
+          if (!flags?.ok || CTRL.app.isLocked() || CTRL.app.currentView() !== 'unified-mail') return;
+          items = items.map((item) => same(item, row) ? { ...item, seen: true } : item);
+          renderList();
+        }
+      }
+
+      function renderAccounts() {
+        const choices = [{ id: '', name: 'Tutti gli account', icon: MI.inbox }, ...members];
+        accounts.replaceChildren(...choices.map((member) =>
+          h('button', { class: `mail-folder${account.value === member.id ? ' active' : ''}`, 'aria-pressed': String(account.value === member.id),
+            onclick: () => { account.value = member.id; filterAccount(); } },
+            h('span', { class: 'mail-folder-icon', html: member.icon || MI.mail }),
+            h('span', { class: 'mail-folder-name', 'data-no-i18n': member.id ? '' : null, title: member.email || member.name }, member.email || member.name))));
       }
 
       async function load(force = false) {
@@ -1870,10 +1965,12 @@
         members = result.accounts;
         items = result.items;
         setup.hidden = members.length > 0;
-        const selected = account.value;
+        if (selected && !members.some((m) => m.id === selected.id)) closeReader();
+        const accountSelection = account.value;
         account.replaceChildren(h('option', { value: '' }, 'Tutti gli account'), ...members.map((m) =>
           h('option', { value: m.id, 'data-no-i18n': '' }, m.email || m.name)));
-        account.value = members.some((m) => m.id === selected) ? selected : '';
+        account.value = members.some((m) => m.id === accountSelection) ? accountSelection : '';
+        renderAccounts();
         status.textContent = !members.length ? tr('Configura un account nel servizio Posta per vedere i messaggi qui.')
           : members.some((m) => !m.online) ? tr('Alcuni account sono in connessione o offline. I messaggi salvati restano disponibili.') : '';
         renderList();
@@ -1881,7 +1978,16 @@
 
       const filter = () => { limit = 50; renderList(); };
       search.addEventListener('input', filter);
-      account.addEventListener('change', filter);
+      function filterAccount() {
+        closeReader();
+        renderAccounts();
+        filter();
+        list.scrollTop = 0;
+      }
+      account.addEventListener('change', filterAccount);
+      root.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && selected) { event.stopPropagation(); closeReader(true); }
+      });
       unread.addEventListener('change', filter);
       CTRL.onMain('feat:mail:event', (event) => {
         if (CTRL.app.currentView() !== 'unified-mail' || !['folder', 'state', 'folders'].includes(event?.type)) return;
@@ -1895,16 +2001,25 @@
         members = []; items = [];
         list.replaceChildren();
         account.replaceChildren();
+        accounts.replaceChildren();
+        closeReader();
         search.value = '';
       });
       reloadUnified = load;
-      container.append(h('div', { class: 'unified-mail' },
-        h('h2', {}, 'Posta unificata'),
-        h('p', { class: 'hint' }, 'Messaggi sincronizzati delle caselle in arrivo dei tuoi account.'),
-        h('div', { class: 'row unified-mail-filters' }, search, account, h('label', {}, unread, 'Solo non letti'), refresh),
-        status, setup, list));
+      clearUnifiedReader = closeReader;
+      root.append(
+        h('aside', { class: 'mail-side unified-mail-side' },
+          h('div', { class: 'mail-list-title' }, 'Posta unificata'), accounts),
+        h('section', { class: 'mail-listcol' },
+          h('div', { class: 'mail-topbar' }, h('div', { class: 'mail-search-wrap' }, h('span', { html: ICON.search }), search), refresh),
+          h('div', { class: 'mail-list-head unified-mail-filters' }, account, h('label', {}, unread, 'Solo non letti')),
+          status, setup, list),
+        reader);
+      container.append(h('div', { class: 'mail-host' }, root));
+      renderReader();
     },
     onShow() { void reloadUnified?.(); },
+    onHide() { clearUnifiedReader?.(); },
   });
   CTRL.registerCommand({ id: 'unified-mail', label: 'Posta unificata', icon: MI.mail, run: () => CTRL.app.showView('unified-mail') });
 

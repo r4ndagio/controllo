@@ -241,7 +241,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     const fallback = () => { el.replaceChildren(h('img', { src: svgUrl(iconSvg(svc, 'color')), alt: '', draggable: 'false' })); };
     if (!src) { fallback(); return el; }
     const img = h('img', { src, alt: '', draggable: 'false' });
-    if (style === 'favicon') el.classList.add('favicon');
+    if (style === 'favicon' || style === 'custom') el.classList.add('intrinsic-icon');
     img.addEventListener('error', fallback, { once: true });
     el.append(img);
     return el;
@@ -265,7 +265,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     x.beginPath();
     x.roundRect(0, 0, size, size, size * 0.22);
     x.clip();
-    const s = Math.max(size / (img.naturalWidth || size), size / (img.naturalHeight || size));
+    const s = Math.min(size / (img.naturalWidth || size), size / (img.naturalHeight || size));
     const w = (img.naturalWidth || size) * s;
     const hgt = (img.naturalHeight || size) * s;
     x.drawImage(img, (size - w) / 2, (size - hgt) / 2, w, hgt);
@@ -406,6 +406,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     renderInboxButton();
     $('#lock-btn').innerHTML = S.hasLock ? ICON.lock : ICON.unlock;
     $('#settings-btn').innerHTML = ICON.gear;
+    for (const [id, button] of [['inbox', '#inbox-btn'], ['tasks', '#todo-btn'], ['dnd', '#dnd-btn']]) $(button).hidden = sidebarHidden(id);
   }
 
   // ================================================================ sidebar
@@ -1064,7 +1065,9 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
     document.addEventListener('keydown', onKey, true);
     $('#modal-root').append(overlay);
-    setTimeout(() => box.querySelector('[autofocus]')?.focus() || box.querySelector('input, select, textarea, button.primary')?.focus(), 30);
+    setTimeout(() => {
+      if (!closed && !document.body.classList.contains('tour-active')) (box.querySelector('[autofocus]') || box.querySelector('input, select, textarea, button.primary'))?.focus();
+    }, 30);
     return close;
   }
 
@@ -1181,7 +1184,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       const current = effectiveStyle(draft);
       const tile = (id, label, src, onclick, extra) => h('button', {
         class: `icon-opt${current === id ? ' on' : ''}`, type: 'button', title: label, onclick,
-      }, h('span', { class: `svc-icon full${id === 'favicon' ? ' favicon' : ''}` }, src ? h('img', { src, alt: '', draggable: 'false' }) : extra), h('span', { class: 'lbl' }, label));
+      }, h('span', { class: `svc-icon full${id === 'favicon' || id === 'custom' || id === 'upload' ? ' intrinsic-icon' : ''}` }, src ? h('img', { src, alt: '', draggable: 'false' }) : extra), h('span', { class: 'lbl' }, label));
       picker.replaceChildren(...[
         ...ICON_STYLES.map((st) => tile(st.id, st.label, svgUrl(iconSvg(draft, st.id)), () => { draft.iconStyle = st.id; refreshPreview(); })),
         tile('favicon', 'Icona del sito', iconSrc(draft, 'favicon'), () => { draft.iconStyle = 'favicon'; refreshPreview(); }),
@@ -1215,7 +1218,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
         picker,
         h('div', { class: 'row', style: { marginTop: '10px', alignItems: 'center' } },
           h('span', { class: 'hint', style: { margin: 0 } }, 'Colore'), swatchRow, fileIn),
-        h('div', { class: 'hint' }, 'Le icone riempiono tutto lo squircle. Puoi caricare PNG, JPG, WEBP o SVG (max 1 MB); un\'immagine quadrata di almeno 256 px è l\'ideale.')),
+        h('div', { class: 'hint' }, 'Puoi caricare PNG, SVG, WebP, GIF o JPEG (max 1 MB). Le immagini mantengono le proporzioni e la trasparenza originale.')),
       S.workspaces.length ? h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aree di lavoro'),
         h('div', { class: 'chips' }, S.workspaces.map((w) => {
           const chip = h('label', { class: `chip${wsSel.has(w.id) ? ' on' : ''}` },
@@ -1310,6 +1313,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   const SETTINGS_TABS = [
     { id: 'general', label: 'Generale', icon: ICON.sliders },
     { id: 'notifications', label: 'Notifiche', icon: ICON.bell },
+    { id: 'sidebar', label: 'Barra laterale', icon: ICON.layers },
     { id: 'appearance', label: 'Aspetto', icon: ICON.palette },
     { id: 'services', label: 'Servizi', icon: ICON.layers },
     { id: 'workspaces', label: 'Aree di lavoro', icon: ICON.archive },
@@ -1475,6 +1479,25 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
           h('div', { class: 'card' },
             sToggle('Mantieni attivi i servizi delle altre aree di lavoro', 'Se disattivato, cambiando area i servizi nascosti vengono ibernati.', 'keepWorkspacesLoaded'),
             sToggle('Accelerazione hardware', 'Richiede il riavvio.', 'hardwareAcceleration', () => toast('Riavvia CONTROLLO. per applicare la modifica', { action: { label: 'Riavvia', fn: () => api.relaunch() }, duration: 6000 }))),
+        ];
+      }
+      case 'sidebar': {
+        const entries = [
+          ...FX.views.filter((view) => view.sidebar).sort((a, b) => (a.order ?? 50) - (b.order ?? 50)),
+          ...FX.panels,
+          { id: 'inbox', title: 'Centro notifiche' }, { id: 'tasks', title: 'Attività' },
+          { id: 'dnd', title: 'Non disturbare' },
+        ];
+        return [
+          h('div', { class: 'section-title' }, 'Funzioni nella barra laterale'),
+          h('p', { class: 'hint' }, 'Scegli quali pulsanti mostrare. Le funzioni restano disponibili dai comandi e dalle scorciatoie.'),
+          h('div', { class: 'card' }, entries.map((entry) => CTRL.ui.toggleRow(entry.title, null, !sidebarHidden(entry.id), (visible) => {
+            const hidden = new Set(hiddenSidebarEntries());
+            if (visible) hidden.delete(entry.id); else hidden.add(entry.id);
+            setSetting('hiddenSidebarEntries', [...hidden]);
+            renderFeatureButtons();
+          }))),
+          h('button', { class: 'btn', onclick: () => { setSetting('hiddenSidebarEntries', []); renderFeatureButtons(); rerender(); } }, 'Ripristina pulsanti'),
         ];
       }
       case 'notifications':
@@ -2389,11 +2412,14 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     renderFeatureButtons();
   }
 
+  const hiddenSidebarEntries = () => Array.isArray(S?.settings?.hiddenSidebarEntries) ? S.settings.hiddenSidebarEntries : [];
+  const sidebarHidden = (id) => hiddenSidebarEntries().includes(id);
+
   function renderFeatureButtons() {
     const top = $('#side-top');
     if (top) {
       top.replaceChildren(...FX.views.filter((v) => v.sidebar).sort((x, y) => (x.order ?? 50) - (y.order ?? 50)).map((v) => {
-        const b = h('button', { class: `side-btn view-btn${currentView === v.id ? ' active' : ''}`, title: I18N.tr(v.title) + (v.shortcut ? ` (${v.shortcut})` : ''), html: v.icon || ICON.home, onclick: () => (currentView === v.id && S.activeService ? activate(S.activeService) : showView(v.id)) });
+        const b = h('button', { 'data-sidebar-feature': v.id, hidden: sidebarHidden(v.id), class: `side-btn view-btn${currentView === v.id ? ' active' : ''}`, title: I18N.tr(v.title) + (v.shortcut ? ` (${v.shortcut})` : ''), html: v.icon || ICON.home, onclick: () => (currentView === v.id && S.activeService ? activate(S.activeService) : showView(v.id)) });
         const n = v.badge?.();
         if (n) b.append(h('span', { class: 'side-count' }, n > 99 ? '99+' : n));
         return b;
@@ -2404,7 +2430,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       tools.querySelectorAll('.feat-tool').forEach((b) => b.remove());
       const anchor = $('#inbox-btn');
       for (const p of FX.panels) {
-        const b = h('button', { class: `side-btn feat-tool${openPanelId === p.id ? ' accent' : ''}`, title: I18N.tr(p.title) + (p.shortcut ? ` (${p.shortcut})` : ''), html: p.icon || ICON.layers, onclick: () => togglePanel(p.id) });
+        const b = h('button', { 'data-sidebar-feature': p.id, hidden: sidebarHidden(p.id), class: `side-btn feat-tool${openPanelId === p.id ? ' accent' : ''}`, title: I18N.tr(p.title) + (p.shortcut ? ` (${p.shortcut})` : ''), html: p.icon || ICON.layers, onclick: () => togglePanel(p.id) });
         const n = p.badge?.();
         if (n) b.append(h('span', { class: 'side-count' }, n > 99 ? '99+' : n));
         tools.insertBefore(b, anchor);

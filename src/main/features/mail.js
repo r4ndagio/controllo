@@ -480,8 +480,8 @@ exports.register = (ctx) => {
       if (!activeIds.has(svc.id) || !configured[svc.id] || acc !== accounts.get(svc.id)) continue;
       const folder = acc.special.inbox || 'INBOX';
       summary.push({ id: svc.id, name: svc.name, email: acc.cfg.email, online: acc.state === 'online' && !failed.has(svc.id) });
-      for (const { uid, subject, from, date, seen } of acc.listCached(folder).items) {
-        items.push({ id: svc.id, folder, uid, subject, from, date, seen });
+      for (const { uid, subject, from, date, seen, att } of acc.listCached(folder).items) {
+        items.push({ id: svc.id, folder, uid, subject, from, date, seen, att });
       }
     }
     items.sort((a, b) => b.date - a.date);
