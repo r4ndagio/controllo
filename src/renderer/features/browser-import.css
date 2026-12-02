@@ -25,7 +25,7 @@
 }
 .bimp-option { cursor: pointer; transition: border-color .12s, background .12s; }
 .bimp-option:hover { border-color: var(--accent); }
-.bimp-option.on { border-color: var(--accent); background: rgba(109, 93, 252, .10); }
+.bimp-option.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .bimp-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bimp-badge { width: 32px; height: 32px; flex: none; border-radius: 9px; display: inline-grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; }
 .bimp-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

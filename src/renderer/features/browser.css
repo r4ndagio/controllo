@@ -74,7 +74,7 @@
   background: var(--surface-2); border: 1px solid transparent; border-radius: 17px; padding: 0 4px; transition: background .12s, border-color .12s, box-shadow .12s;
 }
 .browser-omni:hover { background: color-mix(in srgb, var(--surface-2) 80%, var(--text) 6%); }
-.browser-omni:focus-within { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(109, 93, 252, .18); }
+.browser-omni:focus-within { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .browser .browser-omni-input {
   flex: 1; min-width: 0; height: 32px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 6px; font-size: 13.5px; border-radius: 0;
 }
@@ -109,7 +109,7 @@
 }
 .browser-sug { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; cursor: pointer; font-size: 13px; min-width: 0; }
 .browser-sug:hover { background: var(--surface-2); }
-.browser-sug.sel { background: rgba(109, 93, 252, .14); }
+.browser-sug.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .browser-sug-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
 .browser-sug-sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 60px; }
 .browser-sug-sub::before { content: "— "; }
@@ -161,7 +161,7 @@
   position: relative; width: 100%; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 18px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 25px; box-shadow: 0 6px 24px -14px rgba(20, 20, 40, .5);
 }
-.browser-ntp-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(109, 93, 252, .16); }
+.browser-ntp-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
 .browser-ntp-sicon svg { width: 18px; height: 18px; color: var(--muted); display: block; }
 .browser .browser-ntp-input { border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 15px; padding: 0; height: 46px; }
 .browser-ntp-search .browser-suggest { top: calc(100% + 6px); }
