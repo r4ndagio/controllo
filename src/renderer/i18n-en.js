@@ -14,6 +14,8 @@
     'Testo': 'Text', 'Nome': 'Name', 'Icona': 'Icon', 'Colore': 'Color', 'Zoom': 'Zoom', 'Proxy': 'Proxy', 'Password': 'Password',
     'Cartella': 'Folder', 'Questo PC': 'This PC', 'Versione': 'Version', 'Sistema': 'System', 'Dati': 'Data', 'Area': 'Workspace',
     'Sync': 'Sync', 'Oggi': 'Today', 'Ieri': 'Yesterday', 'Mai': 'Never', 'Svuota': 'Clear', 'Importa': 'Import',
+    'Aggiornamento disponibile': 'Update available', 'Versione installata': 'Installed version',
+    'Nuova versione': 'New version', 'Scarica aggiornamento': 'Download update', 'Più tardi': 'Later',
     'Importa…': 'Import…', 'Esporta…': 'Export…', 'Backup': 'Backup', 'Badge': 'Badges', 'Tema': 'Theme', 'Lingua': 'Language',
 
     // ---- barra laterale e strumenti
