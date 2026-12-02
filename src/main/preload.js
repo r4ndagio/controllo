@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('controllo', {
     verify: (pw) => ipcRenderer.invoke('lock:verify', pw),
     clear: (current) => ipcRenderer.invoke('lock:clear', current),
   },
+  updateStatus: () => ipcRenderer.invoke('updates:status'),
+  checkUpdates: () => ipcRenderer.invoke('updates:check'),
   exportConfig: () => ipcRenderer.invoke('config:export'),
   importConfig: () => ipcRenderer.invoke('config:import'),
   sync: {

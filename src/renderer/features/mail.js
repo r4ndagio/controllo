@@ -1815,6 +1815,99 @@
   // eventi dal processo principale (stato connessione, cartelle, nuovi messaggi…)
   CTRL.onMain('feat:mail:event', (ev) => { if (ev && ev.id) instances.get(ev.id)?.onEvent(ev); });
 
+  function openInboxMessage({ id, folder, uid }) {
+    if (CTRL.app.isLocked() || !CTRL.app.service(id)?.enabled) return;
+    const instance = instances.get(id);
+    if (!instance) pendingOpen.set(id, { folder, uid });
+    CTRL.app.activate(id);
+    instance?.openMessage(folder, uid);
+  }
+
+  let reloadUnified;
+  CTRL.registerView({
+    id: 'unified-mail', title: 'Posta unificata', sidebar: true, order: 20, icon: MI.mail,
+    render(container) {
+      const search = h('input', { type: 'search', placeholder: 'Cerca per oggetto o mittente', 'aria-label': 'Cerca per oggetto o mittente' });
+      const account = h('select', { 'aria-label': 'Account di posta' });
+      const unread = h('input', { type: 'checkbox' });
+      const status = h('p', { class: 'hint', role: 'status' });
+      const list = h('div', { class: 'unified-mail-list' });
+      const refresh = h('button', { class: 'btn', onclick: () => load(true) }, 'Aggiorna');
+      const setup = h('button', { class: 'btn primary', hidden: true, onclick: () => CTRL.app.addService('mail') }, 'Configura account di posta');
+      let members = [], items = [], limit = 50, request = 0, refreshing = false, reloadTimer;
+      const fold = (text) => String(text || '').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+      function renderList() {
+        const query = fold(search.value.trim());
+        const names = new Map(members.map((member) => [member.id, member.email || member.name]));
+        const rows = items.filter((m) =>
+          (!account.value || account.value === m.id) && (!unread.checked || !m.seen)
+          && (!query || [m.subject, m.from?.name, m.from?.address].some((value) => fold(value).includes(query))));
+        list.replaceChildren(...rows.slice(0, limit).map((message) =>
+          h('button', { class: `unified-mail-row${message.seen ? '' : ' unread'}`, onclick: () => openInboxMessage(message) },
+            h('span', { class: 'unified-mail-subject', 'data-no-i18n': '' }, message.subject || tr('(senza oggetto)')),
+            h('small', { 'data-no-i18n': '' }, `${who(message.from)} · ${names.get(message.id)} · ${shortDate(message.date)}`))));
+        if (members.length && !rows.length) list.append(h('p', { class: 'hint' }, 'Nessun messaggio corrisponde ai filtri.'));
+        if (rows.length > limit) list.append(h('button', { class: 'btn', onclick: () => {
+          limit += 50;
+          renderList();
+          list.children[limit - 50]?.focus();
+        } }, 'Carica altri'));
+      }
+
+      async function load(force = false) {
+        if (refreshing || CTRL.app.currentView() !== 'unified-mail' || CTRL.app.isLocked()) return;
+        const id = ++request;
+        refreshing = force;
+        refresh.disabled = force;
+        if (!members.length || force) status.textContent = tr('Caricamento…');
+        const result = await inv('unified-inbox', force).catch(() => null);
+        if (id !== request) return;
+        refreshing = false;
+        refresh.disabled = false;
+        if (CTRL.app.isLocked() || CTRL.app.currentView() !== 'unified-mail') return;
+        if (!result?.ok) { status.textContent = tr('Impossibile caricare la posta.'); return; }
+        members = result.accounts;
+        items = result.items;
+        setup.hidden = members.length > 0;
+        const selected = account.value;
+        account.replaceChildren(h('option', { value: '' }, 'Tutti gli account'), ...members.map((m) =>
+          h('option', { value: m.id, 'data-no-i18n': '' }, m.email || m.name)));
+        account.value = members.some((m) => m.id === selected) ? selected : '';
+        status.textContent = !members.length ? tr('Configura un account nel servizio Posta per vedere i messaggi qui.')
+          : members.some((m) => !m.online) ? tr('Alcuni account sono in connessione o offline. I messaggi salvati restano disponibili.') : '';
+        renderList();
+      }
+
+      const filter = () => { limit = 50; renderList(); };
+      search.addEventListener('input', filter);
+      account.addEventListener('change', filter);
+      unread.addEventListener('change', filter);
+      CTRL.onMain('feat:mail:event', (event) => {
+        if (CTRL.app.currentView() !== 'unified-mail' || !['folder', 'state', 'folders'].includes(event?.type)) return;
+        clearTimeout(reloadTimer);
+        reloadTimer = setTimeout(() => load(), 150);
+      });
+      CTRL.on('lock', (locked) => {
+        if (!locked) { void load(); return; }
+        request++;
+        refreshing = false;
+        members = []; items = [];
+        list.replaceChildren();
+        account.replaceChildren();
+        search.value = '';
+      });
+      reloadUnified = load;
+      container.append(h('div', { class: 'unified-mail' },
+        h('h2', {}, 'Posta unificata'),
+        h('p', { class: 'hint' }, 'Messaggi sincronizzati delle caselle in arrivo dei tuoi account.'),
+        h('div', { class: 'row unified-mail-filters' }, search, account, h('label', {}, unread, 'Solo non letti'), refresh),
+        status, setup, list));
+    },
+    onShow() { void reloadUnified?.(); },
+  });
+  CTRL.registerCommand({ id: 'unified-mail', label: 'Posta unificata', icon: MI.mail, run: () => CTRL.app.showView('unified-mail') });
+
   // ---------------------------------------------------------------- ricerca universale
   CTRL.registerSearchProvider({
     id: 'mail', label: 'Posta', limit: 6,
@@ -1832,10 +1925,7 @@
           meta: shortDate(r.date),
           icon: MI.mail,
           service: svc,
-          run: () => {
-            const inst = instances.get(r.id);
-            if (inst) { CTRL.app.activate(r.id); inst.openMessage(r.folder, r.uid); } else { pendingOpen.set(r.id, { folder: r.folder, uid: r.uid }); CTRL.app.activate(r.id); }
-          },
+          run: () => openInboxMessage(r),
         });
       }
       return out;

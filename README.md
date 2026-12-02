@@ -7,7 +7,7 @@
 **Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
 WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 140+ more, side by side, each in its own private session.
 
-![Version](https://img.shields.io/badge/version-1.4.1-6d5dfc?style=flat)
+![Version](https://img.shields.io/badge/version-1.5.0-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
@@ -63,8 +63,8 @@ account to create, no subscription and no telemetry.
 
 - Web notifications from your services become **native Windows notifications**, headed by CONTROLLO. and showing the **service's logo** at full resolution. Click one to jump straight to that chat.
 - **Unread badges** on each service, a total on the taskbar icon, and a dot on the system tray icon.
-- **Notification Center** (`Ctrl+Shift+N`): the history of every notification, grouped by day, with full-text search (matches are highlighted), filters per service and an *Unread* view. Notifications that arrive during Do Not Disturb are kept and marked *silenced*. History stays on your PC, for 1 to 90 days.
-- **Do Not Disturb** in one click (`Ctrl+Shift+M`), per-service notification switches, silent notifications, and an option to hide sender and text.
+- **Notification Center** (`Ctrl+Shift+N`): the history of every notification, grouped by day, with full-text search (matches are highlighted), filters per service and an *Unread* view. Suppressed notifications are kept and marked *silenced*. History stays on your PC, for 1 to 90 days.
+- **Do Not Disturb** in one click (`Ctrl+Shift+M`), per-service notification switches, silent notifications, and an option to hide sender and text. Mark a service as a priority to receive its enabled notifications during Do Not Disturb.
 
 ### Icons
 
@@ -76,11 +76,19 @@ account to create, no subscription and no telemetry.
 
 ### Today dashboard and calendar
 
+- **Daily overview** with shortcuts to remaining events, unread messages and open tasks. Pin up to three tasks as priorities, save work links and open Focus, Notes, Unified inbox or Clipboard from the quick actions widget.
+
 - **Today** (`Ctrl+Shift+O`): a greeting, your **upcoming meetings** with a countdown and a **Join** button (Meet, Teams, Zoom, Webex…), unread messages per service, tasks, the latest notifications and every widget, in a layout you can rearrange.
 - **Calendar**: connect Google, Outlook or iCloud calendars with their private ICS link (no account permissions needed). Recurring events, reminders before meetings, optional **Do Not Disturb during meetings**. Calendar links are stored encrypted on your PC.
 - **Widgets**: world clocks, weather (open-meteo), system status (CPU, RAM, battery, network), Focus, pinned notes, AI summary, blocked ads.
 
+### Interactive tour
+
+- Open **Interactive tour** from the welcome screen, About or `Ctrl+K`. The six-step tour opens the actual screens and highlights the controls for workspaces, services, Today, mail, notifications and updates.
+
 ### Mail
+
+- **Unified inbox** combines synced inbox messages from enabled, configured mail accounts. Filter by account or unread status, search by subject or sender, and open a message in its original mailbox.
 
 - A built-in **IMAP/SMTP client**, added like any other service (one service per account): folders, threads list, search, read, reply, forward, attachments, drafts, formatted signatures (several per account, with links and logo, default for new mail and for replies, switchable while writing), push for new mail with IMAP IDLE.
 - **Sign in with Google** through your browser: no passwords, no app passwords. Your Google calendars can be picked directly too (*Settings › Account e accessi*).
@@ -164,8 +172,9 @@ start with Windows and Do Not Disturb.
 **Updating:** install the new version over the old one. Your services, sign-ins and settings are kept.
 Starting with version 1.4.1, the installed app checks GitHub at startup and every four hours for a newer stable release
 with a Windows installer. When the main window is in focus, the update prompt lets you open the official release page
-or postpone the reminder until the next launch. If you have version 1.4.0 or earlier, download and install 1.4.1 manually
-to enable these notifications.
+or postpone the reminder until the next launch. On Windows, **Settings → About → Check for updates** shows the last
+check and the download link when available. If you have version 1.4.0 or earlier, install the latest release manually
+to enable update notifications.
 
 **Uninstalling:** *Settings › Apps › Installed apps › CONTROLLO › Uninstall*. Your data stays in `%APPDATA%\CONTROLLO`
 unless you delete that folder.
@@ -241,7 +250,7 @@ change it in *Settings › General › Interface language*.
 - [ ] Snooze a service for an hour or until tomorrow
 - [ ] Scheduled focus hours
 - [ ] Quick replies and text snippets
-- [ ] Mail: multi-select and unified inbox across accounts
+- [ ] Mail: multi-select
 
 Have an idea? [Open an issue](https://github.com/r4ndagio/controllo/issues).
 

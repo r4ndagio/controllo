@@ -272,3 +272,15 @@ button.mail-attch-open:hover .mail-attch-name { text-decoration: underline; }
   .mail-read-date { display: none; }
   .mail-compose-body { padding: 4px 12px 10px; }
 }
+
+.unified-mail { max-width: 900px; margin: 0 auto; padding: 24px; }
+.unified-mail h2 { margin: 0 0 16px; }
+.unified-mail-filters { flex-wrap: wrap; align-items: center; }
+.unified-mail-filters input[type=search] { flex: 1 1 180px; }
+.unified-mail-filters label { display: flex; align-items: center; gap: 5px; }
+.unified-mail-list { display: grid; gap: 5px; margin-top: 16px; }
+.unified-mail-row { display: grid; gap: 4px; padding: 10px 12px; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.unified-mail-row:hover, .unified-mail-row:focus-visible { border-color: var(--accent); }
+.unified-mail-row.unread .unified-mail-subject { font-weight: 700; }
+.unified-mail-row small { color: var(--muted); }
+.unified-mail-row span, .unified-mail-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

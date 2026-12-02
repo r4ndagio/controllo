@@ -808,6 +808,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
         return h('button', { class: 'recipe-card', onclick: () => openServiceEditor(null, rec) }, serviceIcon(rec), rec.name);
       })),
       h('button', { class: 'btn primary big', onclick: openAddService }, h('span', { html: ICON.plus }), 'Sfoglia tutti i servizi'),
+      h('button', { class: 'btn', onclick: () => runCommand('app-tour') }, 'Tutorial interattivo'),
     );
   }
 
@@ -849,7 +850,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   function onServiceNotification(svc, n) {
     const s = S.settings;
     if (!svc.enabled) return;
-    const suppressed = !!(s.dnd || !s.notifications || !svc.notifications);
+    const suppressed = !!((s.dnd && svc.priorityNotifications !== true) || !s.notifications || !svc.notifications);
     recordNotification(svc, n, suppressed);
     emit('notification', { service: svc, notification: n, suppressed });
     if (suppressed) return;
@@ -870,7 +871,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     S.settings.dnd = !S.settings.dnd;
     save();
     renderTools();
-    if (quiet !== true) toast(S.settings.dnd ? 'Non disturbare attivato: notifiche silenziate' : 'Non disturbare disattivato');
+    if (quiet !== true) toast(S.settings.dnd ? 'Non disturbare attivato' : 'Non disturbare disattivato');
     emit('dnd', !!S.settings.dnd);
   }
 
@@ -975,6 +976,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       { label: 'Modifica…', icon: ICON.edit, fn: () => openServiceEditor(svc) },
       '-',
       { label: svc.notifications ? 'Disattiva notifiche' : 'Attiva notifiche', icon: svc.notifications ? ICON.bellOff : ICON.bell, fn: () => { svc.notifications = !svc.notifications; save(); renderSidebar(); } },
+      { label: 'Notifiche prioritarie', icon: ICON.bell, checked: svc.priorityNotifications === true, fn: () => { svc.priorityNotifications = svc.priorityNotifications !== true; save(); } },
       { label: svc.muteAudio ? 'Riattiva audio' : 'Disattiva audio', icon: svc.muteAudio ? ICON.volume : ICON.volumeX, fn: () => { svc.muteAudio = !svc.muteAudio; applyLiveConfig(svc); save(); renderSidebar(); } },
       { label: 'Tema scuro forzato', icon: ICON.moon, checked: svc.darkMode, fn: () => { svc.darkMode = !svc.darkMode; applyLiveConfig(svc); save(); } },
       '-',
@@ -1010,6 +1012,39 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   }
 
   // ================================================================ modals
+  function renderUpdateControls() {
+    const status = h('div', { role: 'status' });
+    const checkedAt = h('small', { class: 'hint' });
+    const download = h('button', { class: 'btn primary', hidden: true }, 'Scarica aggiornamento');
+    const check = h('button', { class: 'btn' }, 'Controlla aggiornamenti');
+    const messages = {
+      idle: 'Controlla se è disponibile una nuova versione.',
+      unsupported: 'Il controllo degli aggiornamenti è disponibile su Windows.',
+      current: 'Hai già la versione più recente.',
+      available: 'Nuova versione',
+      error: 'Controllo non riuscito. Riprova tra poco.',
+    };
+    function render(data) {
+      status.textContent = I18N.tr(messages[data.result]);
+      if (data.result === 'available') status.textContent += `: ${data.update.version}`;
+      checkedAt.textContent = data.checkedAt
+        ? `${I18N.tr('Ultimo controllo')}: ${new Date(data.checkedAt).toLocaleString(I18N.locale)}` : '';
+      check.disabled = data.result === 'unsupported';
+      download.hidden = !data.update;
+      download.onclick = data.update ? () => api.openExternal(data.update.url) : null;
+    }
+    const failed = () => render({ result: 'error' });
+    check.disabled = true;
+    api.updateStatus().then(render, failed);
+    check.onclick = async () => {
+      check.disabled = true;
+      status.textContent = I18N.tr('Controllo in corso…');
+      try { render(await api.checkUpdates()); } catch { failed(); }
+    };
+    return h('div', { class: 'card update-controls' }, status, checkedAt,
+      h('div', { class: 'row' }, check, download));
+  }
+
   function openModal({ title, body, footer, size = 'md', onClose, className = '' }) {
     const overlay = h('div', { class: `modal-overlay ${className}` });
     let closed = false;
@@ -1110,6 +1145,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     });
     render();
     close = openModal({ title: 'Aggiungi un servizio', size: 'lg', body: [h('div', { class: 'catalog-search' }, search, chips), results] });
+    return close;
   }
 
   // ---------------------------------------------------------------- service editor
@@ -1190,6 +1226,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       h('div', { class: 'card' },
         toggle('Servizio attivo', 'Se disattivato non viene caricato.', 'enabled'),
         toggle('Notifiche', 'Mostra le notifiche desktop di questo servizio.', 'notifications'),
+        toggle('Notifiche prioritarie', 'Ricevi le notifiche di questo servizio anche in Non disturbare.', 'priorityNotifications'),
         toggle('Disattiva audio', 'Silenzia suoni e chiamate del servizio.', 'muteAudio'),
         toggle('Mostra badge non letti', null, 'showBadge'),
         toggle('Includi nel totale', 'Conta i non letti nell\'icona della barra delle applicazioni.', 'countInTotal'),
@@ -1288,6 +1325,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     ['es-ES', 'Spagnolo'], ['pt-BR', 'Portoghese (BR)'], ['pt-PT', 'Portoghese'], ['nl-NL', 'Olandese'], ['pl-PL', 'Polacco'],
   ];
 
+  let closeSettings;
   function openSettings(tab = 'general') {
     if (locked) return;
     const nav = h('nav', { class: 'settings-nav' });
@@ -1299,7 +1337,8 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     };
     SETTINGS_TABS.forEach((t) => nav.append(h('button', { 'data-tab': t.id, onclick: () => show(t.id) }, h('span', { html: t.icon }), t.label)));
     show(SETTINGS_TABS.some((t) => t.id === tab) ? tab : 'general');
-    openModal({ title: 'Impostazioni', size: 'lg', body: h('div', { class: 'settings' }, nav, pane) });
+    closeSettings = openModal({ title: 'Impostazioni', size: 'lg', body: h('div', { class: 'settings' }, nav, pane) });
+    return closeSettings;
   }
 
   function setSetting(key, value) {
@@ -1443,7 +1482,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
           h('div', { class: 'section-title' }, 'Notifiche'),
           h('div', { class: 'card' },
             sToggle('Abilita notifiche', null, 'notifications'),
-            sToggle('Non disturbare', 'Silenzia temporaneamente tutte le notifiche.', 'dnd'),
+            sToggle('Non disturbare', 'Silenzia le notifiche dei servizi senza priorità.', 'dnd'),
             sToggle('Mostra anteprima del messaggio', 'Se disattivato le notifiche non mostrano mittente e testo.', 'notificationPreview'),
             sToggle('Notifiche silenziose', 'Nessun suono di sistema.', 'notificationsSilent')),
           h('div', { class: 'section-title' }, 'Centro notifiche'),
@@ -1543,9 +1582,11 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
         const i = S.info || {};
         return [h('div', { class: 'about' }, h('div', { html: LOGO_SVG }), h('h2', {}, 'CONTROLLO.'),
           h('div', { style: { color: 'var(--muted)' } }, 'Tutti i tuoi servizi, un solo posto.'),
+          renderUpdateControls(),
           h('table', {}, [['Versione', i.version], ['Electron', i.electron], ['Chromium', i.chrome], ['Node.js', i.node], ['Sistema', i.platform], ['Dati', i.userData]]
             .map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v || '–')))),
           h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '18px' } },
+            h('button', { class: 'btn', onclick: () => { closeSettings?.(); runCommand('app-tour'); } }, 'Tutorial interattivo'),
             h('button', { class: 'btn', onclick: () => api.openDevTools() }, h('span', { html: ICON.code }), 'Strumenti sviluppatore'),
             h('button', { class: 'btn', onclick: () => api.relaunch() }, h('span', { html: ICON.refresh }), 'Riavvia')))];
       }
@@ -2318,7 +2359,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     currentView = null;
     if (v?.container) v.container.hidden = true;
     try { v?.onHide?.(); } catch (err) { console.error(err); }
-    if (switching !== true) renderFeatureButtons();
+    if (switching !== true) { renderFeatureButtons(); updateWelcome(); }
   }
 
   // ---- pannelli laterali (come Attività e Centro notifiche)
@@ -2483,11 +2524,12 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
       },
       openFind: () => openFind(),
       openInbox: () => { if (!S.settings.inboxOpen) toggleInbox(); },
+      closeInbox: () => { if (S.settings.inboxOpen) toggleInbox(); },
       openTodos: () => { if (!S.settings.todosOpen) toggleTodos(); },
       markRead: (serviceId) => markInboxRead((n) => !serviceId || n.serviceId === serviceId),
       runCommand: (id) => runCommand(id),
       hasCommand: (id) => FX.commands.some((c) => c.id === id),
-      addService: (recipeId) => { const rec = RECIPES.find((r) => r.id === recipeId); if (rec) openServiceEditor(null, rec); else openAddService(); },
+      addService: (recipeId) => { const rec = RECIPES.find((r) => r.id === recipeId); return rec ? openServiceEditor(null, rec) : openAddService(); },
       refreshChrome: () => renderFeatureButtons(),
       info: () => ({ ...(S.info || {}) }),
       openExternal: (url) => api.openExternal(url),
