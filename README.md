@@ -7,7 +7,7 @@
 **Your operations center: chats, email, calendar, browser, notes and AI in one desktop app.**
 WhatsApp, Telegram, Gmail, Slack, Teams, Discord, Notion and 140+ more, side by side, each in its own private session.
 
-![Version](https://img.shields.io/badge/version-1.6.0-6d5dfc?style=flat)
+![Version](https://img.shields.io/badge/version-1.6.1-6d5dfc?style=flat)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-coming%20soon-lightgrey?style=flat&logo=apple&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)

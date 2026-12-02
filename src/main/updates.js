@@ -6,7 +6,7 @@ const { once } = require('node:events');
 const { createWriteStream } = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { Readable, Transform } = require('node:stream');
+const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
 const REPOSITORY = 'r4ndagio/controllo';
@@ -48,15 +48,50 @@ function availableUpdate(installedVersion, release) {
   };
 }
 
+const allowedDownload = (value) => {
+  let url;
+  try { url = new URL(value); } catch { return false; }
+  return url.protocol === 'https:' && !url.username && !url.password && !url.port && DOWNLOAD_HOSTS.has(url.hostname);
+};
+
+/**
+ * Requests the installer and checks every redirect before following it.
+ * Electron's net.fetch reports no final URL and cancels manual redirects, so net.request is used instead.
+ */
+function requestInstaller(net, url, signal) {
+  return new Promise((resolve, reject) => {
+    if (!allowedDownload(url)) { reject(new Error('Unexpected installer URL')); return; }
+    let redirects = 0, settled = false;
+    const request = net.request({ url, redirect: 'manual', credentials: 'omit', useSessionCookies: false });
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      try { request.abort(); } catch { /* request already finished */ }
+      reject(error);
+    };
+    const onAbort = () => fail(signal.reason instanceof Error ? signal.reason : new Error('Installer download aborted'));
+    if (signal.aborted) { onAbort(); return; }
+    signal.addEventListener('abort', onAbort, { once: true });
+    request.on('redirect', (_status, _method, location) => {
+      if (++redirects > 5 || !allowedDownload(location)) { fail(new Error('Unexpected installer redirect')); return; }
+      request.followRedirect();
+    });
+    request.on('response', (response) => {
+      if (settled) return;
+      if (response.statusCode !== 200) { fail(new Error(`Unexpected installer response ${response.statusCode}`)); return; }
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      resolve({ response, abort: () => { try { request.abort(); } catch { /* request already finished */ } } });
+    });
+    request.on('error', fail);
+    request.end();
+  });
+}
+
 async function downloadInstaller(net, installer, destination, progress) {
   const signal = AbortSignal.timeout(15 * 60 * 1000);
-  const response = await net.fetch(installer.url, { credentials: 'omit', signal });
-  const source = new URL(response.url);
-  if (response.status !== 200 || !response.body || source.protocol !== 'https:' ||
-      source.username || source.password || source.port || !DOWNLOAD_HOSTS.has(source.hostname)) {
-    await response.body?.cancel();
-    throw new Error('Unexpected installer response');
-  }
+  const { response, abort } = await requestInstaller(net, installer.url, signal);
   const hash = createHash('sha256');
   let bytes = 0, percent = 0;
   const verify = new Transform({
@@ -69,7 +104,12 @@ async function downloadInstaller(net, installer, destination, progress) {
       done(null, chunk);
     },
   });
-  await pipeline(Readable.fromWeb(response.body), verify, createWriteStream(destination, { flags: 'wx' }), { signal });
+  try {
+    await pipeline(response, verify, createWriteStream(destination, { flags: 'wx' }), { signal });
+  } catch (error) {
+    abort();
+    throw error;
+  }
   if (bytes !== installer.size || `sha256:${hash.digest('hex')}` !== installer.digest) throw new Error('Installer verification failed');
 }
 
