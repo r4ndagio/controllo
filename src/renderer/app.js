@@ -416,10 +416,11 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     b.classList.toggle('portrait', isPortrait());
     b.classList.toggle('narrow', window.innerWidth < 1100);
     b.classList.toggle('side-right', pos === 'right');
-    b.classList.toggle('side-top', pos === 'top');
-    b.classList.toggle('side-bottom', pos === 'bottom');
+    b.classList.toggle('bar-top', pos === 'top');
+    b.classList.toggle('bar-bottom', pos === 'bottom');
     b.classList.toggle('side-horizontal', pos === 'top' || pos === 'bottom');
     $('#service-list')?.setAttribute('aria-orientation', pos === 'top' || pos === 'bottom' ? 'horizontal' : 'vertical');
+    fitIcons();
   }
   const sideObserver = new ResizeObserver(() => {
     const sb = document.getElementById('sidebar');
@@ -498,6 +499,34 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     add.addEventListener('dragover', (e) => { if (dragId) e.preventDefault(); });
     add.addEventListener('drop', (e) => { e.preventDefault(); if (dragId) moveService(dragId, null); });
     list.append(add);
+    fitIcons();
+  }
+
+  // ---- icone che si rimpiccioliscono da sole quando i servizi non stanno nella barra
+  let fitRaf = 0;
+  function fitIcons() {
+    cancelAnimationFrame(fitRaf);
+    fitRaf = requestAnimationFrame(() => {
+      const sb = $('#sidebar');
+      const list = $('#service-list');
+      if (!sb || !list) return;
+      sb.style.removeProperty('--icon-size');
+      if (S.settings.autoShrinkIcons === false) return;
+      const base = parseFloat(getComputedStyle(sb).getPropertyValue('--icon-size')) || 40;
+      const n = list.children.length;
+      if (!n) return;
+      const horizontal = document.body.classList.contains('side-horizontal');
+      const labels = !!S.settings.showLabels;
+      let size;
+      if (horizontal) {
+        const avail = list.clientWidth - 8;
+        size = Math.floor((avail + 4) / n - 4 - (labels ? 26 : 8));
+      } else {
+        const avail = list.clientHeight - 12;
+        size = Math.floor((avail + 6) / n - 6 - 6 - (labels ? 16 : 0));
+      }
+      if (size < base) sb.style.setProperty('--icon-size', `${Math.max(22, size)}px`);
+    });
   }
 
   function badgeEl(svc, u) {
@@ -1550,7 +1579,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
 
   const APPEARANCE_DEFAULTS = {
     theme: 'system', palette: 'default', accent: '#6d5dfc', accent2: '', sidebarColor: '', sidebarPosition: 'left', portraitSidebar: 'top',
-    iconSize: 'normal', iconShape: 'squircle', showLabels: false, font: 'system', uiScale: 1, reduceMotion: false,
+    iconSize: 'normal', iconShape: 'squircle', showLabels: false, autoShrinkIcons: true, font: 'system', uiScale: 1, reduceMotion: false,
   };
 
   function renderAppearance(rerender) {
@@ -1616,7 +1645,8 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
           [['top', 'In alto'], ['bottom', 'In basso'], ['same', 'Come sopra'], ['left', 'A sinistra'], ['right', 'A destra']]),
         sSelect('Dimensione icone', null, 'iconSize', [['small', 'Piccole'], ['normal', 'Normali'], ['large', 'Grandi']]),
         sSelect('Forma icone', null, 'iconShape', [['squircle', 'Squircle'], ['rounded', 'Quadrate arrotondate'], ['circle', 'Rotonde']]),
-        sToggle('Mostra i nomi dei servizi', null, 'showLabels', () => renderSidebar())),
+        sToggle('Mostra i nomi dei servizi', null, 'showLabels', () => renderSidebar()),
+        sToggle("Rimpicciolisci le icone se non c'è spazio", 'Con tanti servizi le icone diventano più piccole, così restano tutte visibili senza scorrere.', 'autoShrinkIcons', () => fitIcons())),
 
       h('div', { class: 'section-title' }, 'Testo e dimensioni'),
       h('div', { class: 'card' },

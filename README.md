@@ -162,7 +162,7 @@ start with Windows and Do Not Disturb.
 ### Everything else
 
 - Start with Windows (minimized to the tray), close or minimize to the tray.
-- Light, dark or system theme, 8 color palettes (including pure black), main and secondary accent colors, sidebar color and position (left, right, top or bottom), with a separate position for **vertical screens** (top by default: side panels then open over the page instead of squeezing it), icon size and shape, optional service names, font choice, interface size (90–160%), reduced motion.
+- Light, dark or system theme, 8 color palettes (including pure black), main and secondary accent colors, sidebar color and position (left, right, top or bottom), with a separate position for **vertical screens** (top by default: side panels then open over the page instead of squeezing it), icon size and shape (icons shrink automatically when many services do not fit), optional service names, font choice, interface size (90–160%), reduced motion.
 - Hardware acceleration switch, developer tools for each service.
 
 ## Supported services

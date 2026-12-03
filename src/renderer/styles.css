@@ -684,12 +684,12 @@ kbd { background: var(--surface); border: 1px solid var(--border); border-bottom
 
 /* ------------------------------------------------------------ barra in alto / in basso (schermi verticali) */
 body.side-horizontal .app { flex-direction: column; }
-body.side-bottom .app { flex-direction: column-reverse; }
+body.bar-bottom .app { flex-direction: column-reverse; }
 body.side-horizontal .sidebar {
   width: 100%; height: auto; flex-direction: row; align-items: center; padding: 6px 10px; gap: 6px;
   border-right: 0; border-bottom: 1px solid var(--side-line);
 }
-body.side-bottom .sidebar { border-bottom: 0; border-top: 1px solid var(--side-line); }
+body.bar-bottom .sidebar { border-bottom: 0; border-top: 1px solid var(--side-line); }
 body.side-horizontal .ws-btn { width: auto; min-width: 40px; padding: 0 9px; height: var(--icon-size); }
 body.side-horizontal .side-top, body.side-horizontal .side-tools { flex-direction: row; }
 body.side-horizontal .service-list {
@@ -702,7 +702,7 @@ body.side-horizontal .service-item::before {
   left: 50%; top: auto; bottom: -6px; width: 0; height: 4px; transform: translateX(-50%); border-radius: 4px 4px 0 0;
   transition: width .2s;
 }
-body.side-bottom .service-item::before { bottom: auto; top: -6px; border-radius: 0 0 4px 4px; }
+body.bar-bottom .service-item::before { bottom: auto; top: -6px; border-radius: 0 0 4px 4px; }
 body.side-horizontal .service-item:hover::before { height: 4px; width: 12px; }
 body.side-horizontal .service-item.active::before { height: 4px; width: calc(var(--icon-size) - 8px); }
 body.side-horizontal .service-item.split-peer::before { height: 4px; width: calc(var(--icon-size) - 16px); }
@@ -720,8 +720,8 @@ body.portrait .app > aside.todos, body.narrow .app > aside.todos {
   box-shadow: -18px 0 40px -18px rgba(0, 0, 0, .45);
   top: 0; bottom: 0;
 }
-body.portrait.side-top .app > aside.todos, body.narrow.side-top .app > aside.todos { top: var(--side-h, 0px); }
-body.portrait.side-bottom .app > aside.todos, body.narrow.side-bottom .app > aside.todos { bottom: var(--side-h, 0px); }
+body.portrait.bar-top .app > aside.todos, body.narrow.bar-top .app > aside.todos { top: var(--side-h, 0px); }
+body.portrait.bar-bottom .app > aside.todos, body.narrow.bar-bottom .app > aside.todos { bottom: var(--side-h, 0px); }
 body.portrait.side-right .app > aside.todos, body.narrow.side-right .app > aside.todos { right: var(--side-w, 0px); }
 
 /* impostazioni: menu in orizzontale sopra le opzioni */

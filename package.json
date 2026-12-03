@@ -1,7 +1,7 @@
 {
   "name": "controllo",
   "productName": "CONTROLLO",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "CONTROLLO. - all your chats, email and work tools in one desktop app.",
   "main": "src/main/main.js",
   "author": "CONTROLLO",

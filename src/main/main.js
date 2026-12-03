@@ -61,6 +61,7 @@ const DEFAULT_SETTINGS = {
   reduceMotion: false,
   iconSize: 'normal',
   showLabels: false,
+  autoShrinkIcons: true,
   spellcheck: true,
   spellcheckLanguages: ['it-IT'],
   autoLockMinutes: 0,
