@@ -70,6 +70,7 @@ account to create, no subscription and no telemetry.
 - **Per-service settings**: name, address, icon and color, zoom, mute audio, forced dark theme, custom CSS, proxy.
 - **Hibernation**: load a service only when you open it, or hibernate it from the right-click menu to free memory. Services set to "load only when opened" hibernate on their own after 30 minutes in the background.
 - **Sidebar**: drag services to reorder them and middle-click to reload. Use **Settings → Sidebar** to choose which built-in buttons to show, including Settings and the update indicator. Use `Ctrl+,` or right-click the sidebar to restore hidden buttons.
+- **Password managers**: connect **1Password**, **Bitwarden** or **Passbolt** (through their official command-line tools). A key appears in the sign-in fields of every service: click it, or right-click › *Fill with password manager*, pick the item and CONTROLLO. fills user name, password and, when present, the 2FA code. Items for the current site come first; filling an item of another site asks for confirmation. Passwords are never stored in CONTROLLO. and never reach its interface (*Settings › Password manager*).
 
 ### Notifications
 
@@ -161,7 +162,7 @@ start with Windows and Do Not Disturb.
 ### Everything else
 
 - Start with Windows (minimized to the tray), close or minimize to the tray.
-- Light, dark or system theme, 8 color palettes (including pure black), main and secondary accent colors, sidebar color and position (left/right), icon size and shape, optional service names, font choice, interface size (90–160%), reduced motion.
+- Light, dark or system theme, 8 color palettes (including pure black), main and secondary accent colors, sidebar color and position (left, right, top or bottom), with a separate position for **vertical screens** (top by default: side panels then open over the page instead of squeezing it), icon size and shape, optional service names, font choice, interface size (90–160%), reduced motion.
 - Hardware acceleration switch, developer tools for each service.
 
 ## Supported services
@@ -240,8 +241,9 @@ A fair question for an app that holds your chats and email. You don't have to ta
 ## FAQ
 
 **Google says "This browser or app may not be secure" when I sign in.**
-CONTROLLO. presents itself to Google's sign-in page as a regular desktop browser, which works for most accounts. If
-Google still blocks it, sign in again after a few minutes, or use *Open in browser* from the service's right-click menu.
+CONTROLLO. presents itself to Google's sign-in page as a regular desktop browser and leaves sign-in pages untouched
+(since 1.7.0 this also fixes Gemini and other Google services). If Google still blocks it, sign in again after a few
+minutes, or use *Open in browser* from the service's right-click menu.
 
 **The first notification after installing didn't appear.**
 Windows uses the very first notification from a new app to register it. From the second one on, they show up normally.

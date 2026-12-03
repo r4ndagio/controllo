@@ -268,7 +268,7 @@
     'Colori': 'Colors', 'Pulsanti, selezioni e indicatori.': 'Buttons, selections and indicators.', 'Colore secondario': 'Secondary color',
     'Usato nei gradienti.': 'Used in gradients.', 'Abbinato automaticamente al colore principale.': 'Automatically matched to the main color.',
     'Automatico': 'Automatic', 'Come la tavolozza': 'Same as the palette', 'Come le finestre (chiara/scura)': 'Same as windows (light/dark)',
-    'Personalizzato': 'Custom', 'Posizione': 'Position', 'A sinistra': 'Left', 'A destra': 'Right', 'Forma icone': 'Icon shape',
+    'Personalizzato': 'Custom', 'Posizione': 'Position', 'A sinistra': 'Left', 'A destra': 'Right', 'In alto': 'Top', 'In basso': 'Bottom', 'Come sopra': 'Same as above', 'Posizione su schermo verticale': 'Position on a vertical screen', 'Quando la finestra è più alta che larga (monitor ruotato). In alto o in basso lascia più spazio in larghezza ai servizi.': 'When the window is taller than it is wide (rotated monitor). Top or bottom leaves more width for your services.', 'Forma icone': 'Icon shape',
     'Squircle': 'Squircle', 'Quadrate arrotondate': 'Rounded squares', 'Rotonde': 'Round', 'Testo e dimensioni': 'Text and size',
     'Carattere': 'Font', 'Predefinito (Segoe UI)': 'Default (Segoe UI)', 'Bahnschrift – moderno': 'Bahnschrift – modern',
     'Calibri – compatto': 'Calibri – compact', 'Verdana – molto leggibile': 'Verdana – very readable', 'Georgia – con grazie': 'Georgia – serif',

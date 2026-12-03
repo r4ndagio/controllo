@@ -388,7 +388,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     if (!style) { style = document.createElement('style'); style.id = 'ctrl-theme'; document.head.append(style); }
     const css = themeCss(s);
     if (style.textContent !== css) style.textContent = css;
-    document.body.classList.toggle('side-right', s.sidebarPosition === 'right');
+    applyLayout();
     document.body.classList.toggle('icons-circle', s.iconShape === 'circle');
     document.body.classList.toggle('icons-rounded', s.iconShape === 'rounded');
     document.body.classList.toggle('reduce-motion', !!s.reduceMotion);
@@ -399,6 +399,37 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
     $('#inbox').hidden = !s.inboxOpen;
     renderTools();
   }
+
+  // ---- disposizione: barra laterale a sinistra/destra/in alto/in basso; sugli schermi verticali
+  // (finestra più alta che larga) può usare una posizione diversa, impostabile a parte
+  function isPortrait() { return window.innerHeight > window.innerWidth * 1.05; }
+  function effectiveSidePosition() {
+    const s = S.settings;
+    const base = ['left', 'right', 'top', 'bottom'].includes(s.sidebarPosition) ? s.sidebarPosition : 'left';
+    if (!isPortrait()) return base;
+    const p = s.portraitSidebar || 'top';
+    return p === 'same' ? base : (['left', 'right', 'top', 'bottom'].includes(p) ? p : 'top');
+  }
+  function applyLayout() {
+    const b = document.body;
+    const pos = effectiveSidePosition();
+    b.classList.toggle('portrait', isPortrait());
+    b.classList.toggle('narrow', window.innerWidth < 1100);
+    b.classList.toggle('side-right', pos === 'right');
+    b.classList.toggle('side-top', pos === 'top');
+    b.classList.toggle('side-bottom', pos === 'bottom');
+    b.classList.toggle('side-horizontal', pos === 'top' || pos === 'bottom');
+    $('#service-list')?.setAttribute('aria-orientation', pos === 'top' || pos === 'bottom' ? 'horizontal' : 'vertical');
+  }
+  const sideObserver = new ResizeObserver(() => {
+    const sb = document.getElementById('sidebar');
+    if (!sb) return;
+    document.body.style.setProperty('--side-h', `${sb.offsetHeight}px`);
+    document.body.style.setProperty('--side-w', `${sb.offsetWidth}px`);
+  });
+  queueMicrotask(() => { const sb = document.getElementById('sidebar'); if (sb) sideObserver.observe(sb); });
+  let layoutTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(layoutTimer); layoutTimer = setTimeout(applyLayout, 80); });
 
   function renderTools() {
     const s = S.settings;
@@ -1518,7 +1549,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   }
 
   const APPEARANCE_DEFAULTS = {
-    theme: 'system', palette: 'default', accent: '#6d5dfc', accent2: '', sidebarColor: '', sidebarPosition: 'left',
+    theme: 'system', palette: 'default', accent: '#6d5dfc', accent2: '', sidebarColor: '', sidebarPosition: 'left', portraitSidebar: 'top',
     iconSize: 'normal', iconShape: 'squircle', showLabels: false, font: 'system', uiScale: 1, reduceMotion: false,
   };
 
@@ -1580,7 +1611,9 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
             rerender();
           } }, [['palette', 'Come la tavolozza'], ['theme', 'Come le finestre (chiara/scura)'], ['custom', 'Personalizzato']].map(([v, l]) => h('option', { value: v, selected: sideMode === v }, l))),
           sidePicker)),
-        sSelect('Posizione', null, 'sidebarPosition', [['left', 'A sinistra'], ['right', 'A destra']]),
+        sSelect('Posizione', null, 'sidebarPosition', [['left', 'A sinistra'], ['right', 'A destra'], ['top', 'In alto'], ['bottom', 'In basso']]),
+        sSelect('Posizione su schermo verticale', 'Quando la finestra è più alta che larga (monitor ruotato). In alto o in basso lascia più spazio in larghezza ai servizi.', 'portraitSidebar',
+          [['top', 'In alto'], ['bottom', 'In basso'], ['same', 'Come sopra'], ['left', 'A sinistra'], ['right', 'A destra']]),
         sSelect('Dimensione icone', null, 'iconSize', [['small', 'Piccole'], ['normal', 'Normali'], ['large', 'Grandi']]),
         sSelect('Forma icone', null, 'iconShape', [['squircle', 'Squircle'], ['rounded', 'Quadrate arrotondate'], ['circle', 'Rotonde']]),
         sToggle('Mostra i nomi dei servizi', null, 'showLabels', () => renderSidebar())),

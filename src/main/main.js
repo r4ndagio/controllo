@@ -54,6 +54,7 @@ const DEFAULT_SETTINGS = {
   palette: 'default',
   sidebarColor: '',
   sidebarPosition: 'left',
+  portraitSidebar: 'top',
   iconShape: 'squircle',
   font: 'system',
   uiScale: 1,
@@ -316,6 +317,8 @@ function buildContextMenu(contents, p, extra = []) {
 // Le funzioni aggiuntive (es. il browser) possono gestire le proprie sessioni: apertura di
 // nuove finestre e voci extra del menu contestuale.
 const sessionHandlers = new Map();
+// voci del menu contestuale aggiunte dalle funzioni per tutte le pagine dei servizi: fn(params, contents) → [voci]
+const contextMenuProviders = [];
 // voci del menu "Strumenti" aggiunte dalle funzioni: { label, accelerator, command }
 const featureMenuItems = [];
 
@@ -363,6 +366,9 @@ function setupGuestContents(contents) {
     const h = sessionHandlers.get(contents.session);
     if (h && typeof h.contextMenu === 'function') {
       try { extra = h.contextMenu(params, contents) || []; } catch { extra = []; }
+    }
+    for (const fn of contextMenuProviders) {
+      try { const items = fn(params, contents); if (Array.isArray(items) && items.length) extra = [...items, ...extra]; } catch { /* ignore */ }
     }
     const detachedId = detachedByContents.get(contents.id);
     const dw = detachedId && detachedWindows.get(detachedId);
@@ -971,6 +977,8 @@ function featureContext(name) {
     partitionFor,
     /** handler: { windowOpen(details, contents) → {action}|null, contextMenu(params, contents) → [voci], setupContents(contents) } */
     registerSessionHandler: (ses, handler) => sessionHandlers.set(ses, handler),
+    /** voci extra del menu contestuale di tutte le pagine dei servizi: fn(params, contents) → [voci] */
+    addContextMenuProvider: (fn) => { if (typeof fn === 'function') contextMenuProviders.push(fn); },
     provide: (apiName, api) => featureApis.set(apiName, api),
     use: (apiName) => featureApis.get(apiName),
     getData: () => store.get(key),

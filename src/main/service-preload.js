@@ -84,7 +84,11 @@ function mainWorldPatch() {
   }
 }
 
-webFrame.executeJavaScript(`(${mainWorldPatch.toString()})();`).catch(() => {});
+// Sulle pagine di accesso (Google, Microsoft, Apple) la pagina deve restare intatta: le Notification e
+// navigator.permissions sostituite sono tra i segnali che Google usa per riconoscere i browser
+// automatizzati, e bloccano l'accesso con "Questo browser o questa app potrebbero non essere sicuri".
+const AUTH_PAGE = /(^|\.)(accounts\.google\.com|accounts\.youtube\.com|login\.microsoftonline\.com|login\.live\.com|login\.microsoft\.com|appleid\.apple\.com)$/i;
+if (!AUTH_PAGE.test(location.hostname)) webFrame.executeJavaScript(`(${mainWorldPatch.toString()})();`).catch(() => {});
 
 ipcRenderer.on('notification-click', (_e, id) => {
   const safeId = Number(id) || 0;
@@ -241,3 +245,101 @@ function applyStyle(cfg) {
 }
 ipcRenderer.on('config', (_e, cfg) => applyStyle(cfg || {}));
 document.addEventListener('DOMContentLoaded', () => { if (pendingStyle) applyStyle(pendingStyle); });
+
+// ---------------------------------------------------------------- password manager
+// Pulsante a forma di chiave nei campi di accesso: apre in CONTROLLO. la scelta della voce. Gira nel
+// mondo isolato del preload: la pagina non vede né il pulsante (shadow root chiusa) né questo codice.
+(() => {
+  let state = { enabled: false };
+  try { state = ipcRenderer.sendSync('feat:passwords:page-state') || state; } catch { /* ignore */ }
+
+  const visible = (el) => {
+    if (!el || el.disabled || el.readOnly) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 40 || r.height < 14) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
+  };
+  const TEXTY = /^(text|email|tel|)$/i;
+  const USER_HINT = /user|login|email|e-mail|mail|account|identifier|username|utente|cpf|phone/i;
+  const OTP_HINT = /one-time-code|otp|totp|2fa|mfa|verification|verify|token|codice|code/i;
+  const attrs = (el) => `${el.name || ''} ${el.id || ''} ${el.getAttribute('autocomplete') || ''} ${el.getAttribute('aria-label') || ''} ${el.placeholder || ''}`;
+  const isPassword = (el) => el instanceof HTMLInputElement && el.type === 'password';
+  const isOtp = (el) => el instanceof HTMLInputElement && TEXTY.test(el.type) && (el.getAttribute('autocomplete') === 'one-time-code' || (OTP_HINT.test(attrs(el)) && Number(el.maxLength) > 0 && Number(el.maxLength) <= 10));
+  const isUser = (el) => el instanceof HTMLInputElement && TEXTY.test(el.type) && !isOtp(el)
+    && (el.type === 'email' || /username|email/i.test(el.getAttribute('autocomplete') || '') || USER_HINT.test(attrs(el)));
+  const isLoginField = (el) => isPassword(el) || isUser(el) || isOtp(el);
+  const inputs = () => Array.from(document.querySelectorAll('input')).filter(visible);
+
+  /** imposta il valore come farebbe l'utente (funziona anche con React/Vue/Angular) */
+  function setValue(el, value) {
+    if (!el || value == null) return;
+    el.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  ipcRenderer.on('pm:fill', (_e, c) => {
+    if (!c || typeof c !== 'object') return;
+    const all = inputs();
+    const focused = document.activeElement instanceof HTMLInputElement && visible(document.activeElement) ? document.activeElement : null;
+    const pw = (focused && isPassword(focused) ? focused : null) || all.find(isPassword);
+    let user = null;
+    if (pw) {
+      const before = all.slice(0, all.indexOf(pw)).reverse();
+      user = before.find(isUser) || before.find((el) => el instanceof HTMLInputElement && TEXTY.test(el.type) && !isOtp(el));
+    } else {
+      user = (focused && isUser(focused) ? focused : null) || all.find(isUser);
+    }
+    const otp = (focused && isOtp(focused) ? focused : null) || all.find(isOtp);
+    if (user && c.username) setValue(user, String(c.username));
+    if (pw && c.password) setValue(pw, String(c.password));
+    if (!pw && !user && otp && c.totp) setValue(otp, String(c.totp));
+    else if (otp && c.totp && !pw) setValue(otp, String(c.totp));
+    if (pw) pw.focus(); else if (user) user.focus();
+  });
+
+  if (!state.enabled) return;
+
+  let host = null; let btn = null; let target = null;
+  function ensureButton() {
+    if (host && host.isConnected) return;
+    host = document.createElement('controllo-pm');
+    host.style.cssText = 'position:fixed;z-index:2147483647;width:0;height:0;left:0;top:0;display:none;';
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = `<style>
+      button{all:initial;position:absolute;width:24px;height:24px;border-radius:7px;cursor:pointer;display:grid;place-items:center;
+        background:linear-gradient(135deg,#6d5dfc,#a855f7);box-shadow:0 2px 8px rgba(0,0,0,.25);transform:translate(-100%,-50%);}
+      button:hover{filter:brightness(1.1)} svg{width:14px;height:14px;display:block}
+    </style><button type="button" aria-label="CONTROLLO."><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M15 8l2 2"/></svg></button>`;
+    btn = root.querySelector('button');
+    btn.title = `Compila con ${state.name || 'il password manager'}`;
+    btn.addEventListener('mousedown', (e) => e.preventDefault()); // il campo resta selezionato
+    btn.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      e.preventDefault(); e.stopPropagation();
+      const all = inputs();
+      ipcRenderer.send('feat:passwords:page-request', { otp: all.some(isOtp) });
+    });
+    (document.body || document.documentElement).appendChild(host);
+  }
+  function place() {
+    if (!target || !target.isConnected || !visible(target)) { if (host) host.style.display = 'none'; return; }
+    ensureButton();
+    const r = target.getBoundingClientRect();
+    host.style.display = 'block';
+    btn.style.left = `${Math.round(r.right - 6)}px`;
+    btn.style.top = `${Math.round(r.top + r.height / 2)}px`;
+  }
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && isLoginField(el)) { target = el; place(); }
+  }, true);
+  document.addEventListener('focusout', () => {
+    setTimeout(() => { if (document.activeElement !== target && host) { host.style.display = 'none'; target = null; } }, 200);
+  }, true);
+  window.addEventListener('scroll', () => { if (target) place(); }, true);
+  window.addEventListener('resize', () => { if (target) place(); });
+})();

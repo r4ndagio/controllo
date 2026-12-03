@@ -69,6 +69,7 @@ exports.register = (ctx) => {
   ctx.notify({ title, body, iconUrl /* data:image/png or https */, onClick() {} });
   ctx.addMenuItem({ label: 'Appunto rapido', accelerator: 'CmdOrCtrl+Shift+Space', command: '<CTRL command id>' });
   ctx.configureSession(ses); ctx.registerSessionHandler(ses, { windowOpen(details, contents) {}, contextMenu(params, contents) {}, setupContents(contents) {} });
+  ctx.addContextMenuProvider((params, contents) => [/* voci extra nel menu contestuale di tutte le pagine dei servizi */]);
   ctx.provide('adblock', api); ctx.use('adblock');                   // share an API with other main features
   ctx.onShutdown(fn); ctx.isLocked(); ctx.uiLang(); ctx.T(italianText); ctx.I18N_EN.extend({...});
   // also: app, BrowserWindow, session, net, shell, dialog, screen, powerMonitor, nativeImage, Notification,
